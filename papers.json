@@ -17,6 +17,8 @@
       "homepage": "https://zzrb.zynews.cn/",
       "accent": "#b3261e",
       "enabled": true,
+      "cloudFetch": true,
+      "resolveIp": "121.42.235.139",
       "adapter": "founder",
       "publishDays": [0, 1, 2, 3, 4, 5, 6],
       "config": {
@@ -50,6 +52,7 @@
       "homepage": "https://newpaper.dahe.cn/hnsb/",
       "accent": "#1f5fa8",
       "enabled": true,
+      "cloudFetch": false,
       "adapter": "founder",
       "publishDays": [1, 2, 3, 4, 5],
       "config": {

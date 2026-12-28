@@ -3,6 +3,8 @@ node_modules/
 /dist/
 /test/tmp/
 .screenshots/
+.wrangler/
+logs/
 *.pdf
 *.log
 .DS_Store

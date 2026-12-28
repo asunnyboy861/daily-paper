@@ -7,7 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { adapters } from '../adapters/index.js';
-import { http } from './lib/http.js';
+import { http, registerResolveIp } from './lib/http.js';
 import { todayCST, weekdayOf, weekdayNum, nowHM, buildId } from './lib/date.js';
 import { processIssue } from './lib/image.js';
 import {
@@ -33,7 +33,14 @@ const force = args.force || process.env.FORCE === 'true';
 const onlyPaper = args.paper || process.env.ONLY_PAPER || '';
 const dryRun = Boolean(args.dryRun);
 const date = args.date || todayCST();
+const cloudMode = process.env.CLOUD_MODE === 'true'; // GitHub Actions 海外 Runner 模式：只抓 cloudFetch=true 的报纸
 const registry = JSON.parse(await fs.readFile('papers.json', 'utf8'));
+// 注册「域名 → 真实 IP」映射（如 zzrb.zynews.cn 对海外 DNS 返回 127.0.0.1，需强制解析到国内真实 IP）
+registerResolveIp(Object.fromEntries(
+  registry.papers
+    .filter((p) => p.resolveIp && p.config?.baseUrl)
+    .map((p) => [new URL(p.config.baseUrl).hostname, p.resolveIp]),
+));
 const prevIndex = (await readIndex()) || { schemaVersion: 1, papers: [] };
 const prevById = new Map((prevIndex.papers || []).map((p) => [p.id, p]));
 
@@ -97,6 +104,32 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 
   const log = (msg) => console.log(`[${paper.id}] ${msg}`);
   const existing = await readIssue(paper.id);
+
+  // 云端模式（GitHub Actions 海外 Runner）：只抓取 cloudFetch=true 的报纸；
+  // 其余报纸（如河南商报，海外 IP 被 WAF 403）沿用 data 分支中的最新一期，并按今天重算展示状态
+  if (cloudMode && !paper.cloudFetch) {
+    const prev = prevById.get(paper.id);
+    if (!existing) {
+      indexPapers.push(prev || placeholderEntry(paper));
+      report.push({ id: paper.id, status: 'preserved:none' });
+      continue;
+    }
+    let st = 'ok';
+    let msg = '';
+    if (existing.date !== date) {
+      if (!paper.publishDays.includes(weekdayNum(date))) {
+        st = 'holiday';
+        msg = `今日休刊（${weekdayOf(date)}）· 为您展示最新一期 ${existing.date}`;
+      } else {
+        st = 'pending';
+        msg = `今日尚未更新，先看最新一期 ${existing.date}`;
+      }
+    }
+    log(`preserved（云端不抓取）：${existing.date} → 状态 ${st}`);
+    indexPapers.push(await indexEntry(paper, existing, st, msg));
+    report.push({ id: paper.id, status: `preserved:${st}` });
+    continue;
+  }
 
   // 幂等：当日已同步成功 → 跳过
   if (!force && existing?.date === date && existing?.status === 'ok') {

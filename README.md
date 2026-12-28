@@ -45,6 +45,30 @@ node scripts/validate.js                           # 数据校验
 node scripts/build.js                              # 生成 dist/
 node scripts/serve.js                              # 预览 http://localhost:4173/daily-paper/
 npm test                                           # 离线契约测试
+npm run publish                                    # 国内网络：同步两报 → 推送 data 分支 → 触发 Actions 部署
+```
+
+## 网络可达性与同步方案（重要）
+
+实测 GitHub Actions 海外 Runner（美国 IP）无法直接访问两个源站：
+
+| 源站 | 海外访问实测 | 处理 |
+| --- | --- | --- |
+| `zzrb.zynews.cn` | DNS 返回 `127.0.0.1`（仅国内解析）；强制解析到真实 IP `121.42.235.139` 后 200 | `papers.json` 配 `resolveIp`，Actions 云端可直接抓取（`cloudFetch: true`） |
+| `newpaper.dahe.cn` | 403（WAF 拦截海外 IP，换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取后推送 `data` 分支 |
+
+因此同步分两条路径：
+
+1. **GitHub Actions（每天 06:00/08:00/10:00/12:00 北京时间）**：恢复 `data` 分支最新一期 → 云端补抓郑州日报（`CLOUD_MODE=true`，只抓 `cloudFetch: true` 的报纸）→ 校验 → 孤儿单提交推送 `data` 分支 → 构建 → 部署 Pages。河南商报沿用 `data` 分支最新一期，并按当天重算状态（未更新则显示“今日尚未更新”）。
+2. **国内本机（Windows 计划任务 `DailyPaperSync`，每 2 小时）**：运行 `scripts/publish-task.cmd` → `scripts/publish.js` 抓取两报（含河南商报）→ 校验 → 数据有变化时推送 `data` 分支并 `gh workflow run sync.yml` 立即部署。
+
+> 本机需保持开机联网才能更新河南商报；本机关机期间站点保留上一期并如实标注“今日尚未更新”，不会伪造新刊。Actions 端仍可独立更新郑州日报。
+
+计划任务注册 / 删除（管理员或当前用户均可）：
+
+```bat
+schtasks /Create /F /SC HOURLY /MO 2 /TN "DailyPaperSync" /TR "\"<项目绝对路径>\scripts\publish-task.cmd\""
+schtasks /Delete /TN "DailyPaperSync" /F
 ```
 
 ## 新增一份报纸

@@ -63,6 +63,7 @@ jobs:
         env:
           FORCE: ${{ inputs.force }}
           ONLY_PAPER: ${{ inputs.paper }}
+          CLOUD_MODE: 'true'          # 海外 Runner：只抓 cloudFetch=true 的报纸（zzrb 强制真实 IP），其余沿用 data 分支最新一期
           TZ: Asia/Shanghai
         run: node scripts/sync.js
 
