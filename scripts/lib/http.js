@@ -6,7 +6,7 @@
 
 import dns from 'node:dns';
 import pLimit from 'p-limit';
-import { Agent } from 'undici';
+import { Agent, fetch as undiciFetch } from 'undici'; // 使用 undici 自带 fetch，保证与自定义 Agent 版本一致（Node 内置 fetch 与 npm undici 8 的 dispatcher 协议不兼容）
 
 export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
@@ -29,8 +29,9 @@ function agentFor(host, ip) {
       connect: {
         lookup(hostname, options, cb) {
           if (hostname === host) {
-            const family = typeof options === 'object' && options?.family ? options.family : 4;
-            return cb(null, ip, typeof family === 'number' ? family : 4);
+            // Node 20+ 的 net.connect 默认以 { all: true } 调用 lookup，必须返回地址数组
+            if (options && options.all) return cb(null, [{ address: ip, family: 4 }]);
+            return cb(null, ip, 4);
           }
           return dns.lookup(hostname, options, cb);
         },
@@ -55,7 +56,7 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      const res = await undiciFetch(url, {
         headers: { 'User-Agent': UA, Accept: '*/*', ...headers },
         signal: ctrl.signal,
         redirect: 'follow',
@@ -69,7 +70,8 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
       return { status: res.status, buffer, text: buffer.toString('utf8').replace(/^\uFEFF/, '') };
     } catch (e) {
       clearTimeout(timer);
-      lastErr = e;
+      const cause = e?.cause ? ` (${e.cause.code || e.cause.message || e.cause})` : '';
+      lastErr = new Error(`${e.message}${cause} :: ${url}`);
       if (attempt < retries) await sleep(1000 * 2 ** attempt);
     }
   }

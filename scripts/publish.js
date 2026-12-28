@@ -24,8 +24,16 @@ function snapshot(dir = 'data/latest') {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
       else {
-        const st = fs.statSync(p);
-        out[p.replace(/\\/g, '/')] = `${st.size}:${crypto.createHash('sha1').update(fs.readFileSync(p)).digest('hex')}`;
+        const key = p.replace(/\\/g, '/');
+        let content = fs.readFileSync(p);
+        // index.json 的 buildId/generatedAt 每次运行都会变化，不参与「数据是否有变化」判断
+        if (key.endsWith('data/latest/index.json')) {
+          try {
+            const j = JSON.parse(content.toString('utf8'));
+            content = Buffer.from(JSON.stringify(j.papers || []));
+          } catch { /* 保留原始内容 */ }
+        }
+        out[key] = `${content.length}:${crypto.createHash('sha1').update(content).digest('hex')}`;
       }
     }
   };
