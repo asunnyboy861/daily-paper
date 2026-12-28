@@ -378,6 +378,100 @@
         ],
         "nodePattern": "node_{PAGE}.html"
       }
+    },
+    {
+      "id": "nyrb",
+      "name": "南阳日报",
+      "shortName": "南阳",
+      "publisher": "南阳日报社",
+      "region": "河南·南阳",
+      "homepage": "http://epaper.01ny.cn/http_rb/",
+      "accent": "#0f766e",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "founder",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "baseUrl": "http://epaper.01ny.cn",
+        "dateDir": "/http_rb/html/{YYYY}-{MM}/{DD}",
+        "entry": "/http_rb/html/{YYYY}-{MM}/{DD}/node_1.htm",
+        "entryMode": "index",
+        "encoding": "utf-8",
+        "pageNavSelector": "a[href^='node_']",
+        "pageNameFrom": "anchor",
+        "dateMarker": {
+          "type": "founder-date"
+        },
+        "pdf": {
+          "selector": "a[href$='_pdf.pdf']",
+          "matchByPageDir": true
+        },
+        "pageImage": {
+          "mode": "pdf-render",
+          "width": 1400,
+          "quality": 80,
+          "fallbackSelector": "img[src*='_brief.jpg']"
+        },
+        "storePdf": false,
+        "article": {
+          "metaComment": "enpproperty",
+          "title": "founder-title",
+          "subtitle": "founder-subtitle",
+          "author": "founder-author",
+          "publishedAt": "founder-date",
+          "contentSelector": "founder-content"
+        }
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "http://epaper.01ny.cn/http_rb/html/{YYYY}-{MM}/{DD}/node_5.htm",
+        "pages": [
+          "A1",
+          "A2",
+          "A3",
+          "A4"
+        ],
+        "pdf": "http://epaper.01ny.cn/http_rb/page/1/{YYYY}-{MM}/{DD}/{PAGE}/{YYYY}{MM}{DD}{PAGE}_pdf.pdf"
+      }
+    },
+    {
+      "id": "kjrb",
+      "name": "科技日报",
+      "shortName": "科技日报",
+      "publisher": "科技日报社",
+      "region": "全国",
+      "homepage": "https://epaper.stdaily.com/",
+      "accent": "#0e7490",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "stdaily",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "apiBase": "https://epaper.stdaily.com/stdailynewspaperapi/uv/article",
+        "code": "KJRB",
+        "siteEntry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home",
+        "pageImage": {
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home"
+      }
     }
   ]
 }

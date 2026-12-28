@@ -62,31 +62,46 @@ function pageSortKey(pageNo) {
   return [m[1].toUpperCase(), Number(m[2])];
 }
 
+const PAGE_NAME_RE = /^第?\s*[A-Z]?\d{1,3}\s*版/;
+
 function discoverPages(first$, firstUrl, cfg) {
   const list = [];
   const seen = new Map();
   const add = (href, name) => {
     if (!href) return;
-    const raw = String(href).trim();
+    const raw = String(href).trim().replace(/^\.\//, '');
     if (!/^node_\d+\.htm$/i.test(raw)) return; // 只接受相对版面链接，排除站外/菜单绝对 URL
     const url = absUrl(raw, firstUrl);
+    const cleanName = String(name || '').replace(/\s+/g, ' ').trim();
     if (seen.has(url)) {
       const p = seen.get(url);
-      if (name && !p.rawName) p.rawName = name;
+      // 已存在时：若新名称是合法版面名而旧名称不是，则覆盖（避免「下一版/返回首页」或页面标题占位）
+      if (cleanName && PAGE_NAME_RE.test(cleanName) && !PAGE_NAME_RE.test(p.rawName)) p.rawName = cleanName;
+      else if (cleanName && !p.rawName) p.rawName = cleanName;
       return;
     }
-    const p = { url, rawName: name || '' };
+    const p = { url, rawName: cleanName };
     seen.set(url, p);
     list.push(p);
   };
 
+  // 只接受「第01版：要闻 / 02版：要闻 / A01版：头版 / 第A1版：时政要闻」这类版面链接，排除「下一版/上一版/返回首页」按钮
+  const collectNav = () => {
+    // 遍历所有 a[href] 后按版面名文本与相对链接规则过滤（兼容 ./node_5.htm、无引号属性等老模板写法）
+    first$('a[href]').each((_, a) => {
+      const text = String(first$(a).text() || '').replace(/\s+/g, ' ').trim();
+      if (!PAGE_NAME_RE.test(text)) return;
+      add(first$(a).attr('href'), text);
+    });
+  };
+
   if (cfg.entryMode === 'index') {
-    // 郑州日报：索引页 → 首页面（node_3.htm）不在导航里，需要补上；其余版面从导航取
+    // 索引页 → 首页面（可能不在导航里，需要补上）；其余版面从导航取
     add(new URL(firstUrl).pathname.split('/').pop(), pageNameFromFirstPage(first$));
-    first$(cfg.pageNavSelector).each((_, a) => add(first$(a).attr('href'), first$(a).text().trim()));
+    collectNav();
   } else {
-    // 河南商报：首页面即入口，版面目录（含当前页）给出全部版面
-    first$(cfg.pageNavSelector).each((_, a) => add(first$(a).attr('href'), first$(a).text().trim()));
+    // 首页面即入口，版面目录（含当前页）给出全部版面
+    collectNav();
     if (!list.length) add(new URL(firstUrl).pathname.split('/').pop(), pageNameFromFirstPage(first$));
   }
 
@@ -179,6 +194,7 @@ async function fetchArticle(link, page, paper, cfg, ctx) {
     const meta = parseFounderMeta(html);
     title = meta.title || '';
     subtitle = meta.subtitle || '';
+    headline = meta.introtitle || '';
     author = meta.author || '';
     publishedAt = meta.date || '';
     if (!title) {
@@ -250,7 +266,15 @@ export async function fetchIssue(paper, date, ctx) {
   let firstHtml = entryRes.text;
   let first$ = entry$;
   if (cfg.entryMode === 'index') {
-    const href = entry$('a[href^="node_"]').first().attr('href');
+    // 优先选「第A1版：时政要闻 / 01版：封面」这类版面链接作为首页面（排除「返回首页」等按钮）
+    let href = '';
+    entry$('a[href^="node_"]').each((_, a) => {
+      if (href) return;
+      const raw = String(entry$(a).attr('href') || '').trim();
+      const text = String(entry$(a).text() || '').replace(/\s+/g, ' ').trim();
+      if (/^node_\d+\.htm$/i.test(raw) && PAGE_NAME_RE.test(text)) href = raw;
+    });
+    if (!href) href = entry$('a[href^="node_"]').first().attr('href');
     if (!href) throw new Error(`index 页缺少 node_ 链接: ${entryUrl}`);
     firstUrl = absUrl(href, entryUrl);
     const r = await ctx.http.get(firstUrl);
@@ -280,8 +304,10 @@ export async function fetchIssue(paper, date, ctx) {
       }
       $ = cheerio.load(r.text);
     }
-    const pdfUrl = pickPdf($, p, cfg, p.url);
-    const pageNo = parsePageNo(p.name, pdfUrl) || parsePageNo('', p.url);
+    // 先由版面名得到 pageNo，再据此匹配本版 PDF（zzrb/nyrb 的节点页会列出全部版面的 PDF）
+    const preNo = parsePageNo(p.name);
+    const pdfUrl = pickPdf($, { ...p, pageNo: preNo }, cfg, p.url);
+    const pageNo = preNo || parsePageNo(p.name, pdfUrl) || parsePageNo('', p.url);
     const name = normalizePageName(p.name || p.rawName, pageNo);
     const { imageSource, imageFallback } = pickImageSources($, p, cfg, p.url);
     const links = collectArticleLinks($, p.url);

@@ -7,6 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchIssue } from '../adapters/founder.js';
 import { fetchIssue as fetchAmuc } from '../adapters/amuc.js';
+import { fetchIssue as fetchStdaily } from '../adapters/stdaily.js';
 import { normalizePageName, parsePageNo, sanitizeContent, toText, extractImages } from '../scripts/lib/text.js';
 import { validateIssue } from '../scripts/validate.js';
 
@@ -176,6 +177,71 @@ describe('amuc 适配器 · 人民日报（rmrb）', () => {
 
   test('日期不符返回 null', async () => {
     const issue = await fetchAmuc(paper, '2026-12-27', { http, log: { warn() {} } });
+    assert.equal(issue, null);
+  });
+});
+
+describe('FounderAdapter · 南阳日报（nyrb，老版方正模板）', () => {
+  const paper = paperOf('nyrb');
+  const node5 = fixture('nyrb/node_5.html');
+  const http = mockHttp({
+    'node_1.htm': fixture('nyrb/node_1.html'),
+    'node_5.htm': node5,
+    'node_6.htm': node5,
+    'node_7.htm': node5,
+    'node_8.htm': node5,
+    'content_': fixture('nyrb/content_1060202.html'),
+  });
+
+  test('索引页首页面定位、版面名过滤与引题解析', async () => {
+    const issue = await fetchIssue(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 4);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, 'A1');
+    assert.equal(p.name, 'A1版：时政要闻');
+    assert.equal(p.pdfUrl, 'http://epaper.01ny.cn/http_rb/page/1/2026-12/28/A1/20261228A1_pdf.pdf');
+    assert.equal(p.imageSource, null); // PDF 渲染
+    assert.match(p.imageFallback, /20261228A1_brief\.jpg$/);
+    const a = issue.articles.find((x) => x.id === '1060202');
+    assert.ok(a);
+    assert.equal(a.title, '做好元旦春节期间正风肃纪工作');
+    assert.equal(a.headline, '中纪委印发通知');
+    assert.ok(a.contentText.length > 50);
+  });
+});
+
+describe('stdaily 适配器 · 科技日报（kjrb，API 型）', () => {
+  const paper = paperOf('kjrb');
+  const http = {
+    async postJson(url) {
+      if (url.includes('/period/periodTime')) return { status: 200, json: JSON.parse(fixture('kjrb/periodTime.json')) };
+      if (url.includes('/article/editionId')) return { status: 200, json: JSON.parse(fixture('kjrb/edition.json')) };
+      if (url.includes('/article/articleId')) return { status: 200, json: JSON.parse(fixture('kjrb/article.json')) };
+      return null;
+    },
+  };
+
+  test('解析最新期号、8 个版面与文章正文', async () => {
+    const issue = await fetchStdaily(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 8);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, '01');
+    assert.equal(p.name, '01版：今日要闻');
+    assert.match(p.imageSource, /^https:\/\/kjrbdy\.stdaily\.com\/epaper\/img\/edition_img\//);
+    assert.equal(p.pdfUrl, null);
+    const a = issue.articles[0];
+    assert.equal(a.title, '蓄力创新，央企基础研究力度持续加码');
+    assert.equal(a.headline, '落实中央企业科技创新“十五五”规划——');
+    assert.equal(a.pageNo, '01');
+    assert.ok(a.contentText.includes('中央企业负责人会议在京举行'));
+    assert.equal(a.publishedAt, '2026-12-28');
+    assert.ok(a.url.includes('isDetail=1'));
+  });
+
+  test('期号日期不符返回 null', async () => {
+    const issue = await fetchStdaily(paper, '2026-12-27', { http, log: { warn() {} } });
     assert.equal(issue, null);
   });
 });

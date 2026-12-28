@@ -1,0 +1,21 @@
+name: diag
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: reachability of new sources from US runner
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+          echo "== 经济日报 paper.ce.cn"
+          curl -sS -o /dev/null -w "layout http=%{http_code} ip=%{remote_ip}\n" --max-time 25 -A "$UA" "http://paper.ce.cn/pc/layout/202612/28/node_01.html" 2>&1 | tail -1 || true
+          echo "== 南阳日报 epaper.01ny.cn"
+          for u in "http://epaper.01ny.cn/http_rb/html/2026-12/28/node_1.htm" "http://epaper.01ny.cn/http_rb/html/2026-12/28/node_5.htm" "http://epaper.01ny.cn/http_rb/page/1/2026-12/28/A1/20261228A1_pdf.pdf"; do
+            printf "%s -> " "${u##*/}"
+            curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" "$u" 2>&1 | tail -1 || true
+          done
+          echo "== 科技日报 epaper.stdaily.com API"
+          curl -sS -o /tmp/pt.json -w "api http=%{http_code} size=%{size_download}\n" --max-time 25 -A "$UA" -H "Content-Type: application/json" -H "Accept: application/json" -H "Origin: https://epaper.stdaily.com" -H "Referer: https://epaper.stdaily.com/statics/technology-site/index.html" -X POST -d '{"code":"KJRB"}' "https://epaper.stdaily.com/stdailynewspaperapi/uv/article/period/periodTime" 2>&1 | tail -1 || true
+          head -c 160 /tmp/pt.json; echo
+          echo "== 科技日报 版面图 kjrbdy.stdaily.com"
+          curl -sS -o /dev/null -w "img http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" "https://kjrbdy.stdaily.com/epaper/img/edition_img/2026-12/28/KJRB/f3b0c9d2ac40471986c54f8dd327f51d.jpg" 2>&1 | tail -1 || true

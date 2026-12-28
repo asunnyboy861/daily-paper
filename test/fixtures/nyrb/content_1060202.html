@@ -1,0 +1,507 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title> 中纪委印发通知  做好元旦春节期间正风肃纪工作 - 南阳日报多媒体数字报刊平台,南阳日报多媒体数字报刊平台,南阳日报</title>
+<link href="../../../tplimg/css.css" rel="stylesheet" type="text/css" />
+<link href="../../../tplimg/calendar.css" rel="stylesheet" type="text/css"/>
+<SCRIPT language=Javascript src="../../../tplimg/prototype.js"></SCRIPT>
+<SCRIPT language=Javascript src="../../../tplimg/mp.js"></SCRIPT>
+<SCRIPT language=Javascript src="../../../tplimg/calendar2.js"></SCRIPT>
+<SCRIPT language=Javascript src="../../../tplimg/range.js"></SCRIPT>
+<script type="text/javascript" language="javascript">
+<!--
+var picResCount=0
+-->
+</script>
+<SCRIPT id=oMapScript event=onmouseover() for=pagepicmap>
+rangeDeltaX = 15;
+rangeDeltaY = -13;
+ drawLine(event.srcElement);
+ </SCRIPT>
+<SCRIPT id=oMapScript1 event=onmouseout() for=pagepicmap>
+ MouseOutMap();
+</SCRIPT>
+<script type="text/javascript">
+ function focus_row(row_id){
+ document.all("row" + row_id).className = "commonlight";
+ }
+ 
+ function blur_row(row_id){
+ document.all("row" + row_id).className = "commoncolor";
+ }
+	function blur_row2(row_id){
+ document.all("row" + row_id).className = "commoncolor2";
+ }
+	
+	function focus_row_black(row_id){
+ document.all("row_black" + row_id).className = "commonlight2";
+ }
+	function blur_row_black(row_id){
+ document.all("row_black" + row_id).className = "commoncolor3";
+ }
+ function hasClass(elem, className) {
+	return elem.className && (" " + elem.className + " ").indexOf(" " + className + " ") != -1;
+}
+function runslideshow() {
+	var slideshows = [];
+	var elements = document.getElementsByTagName('ul');
+	for(var i=0,L=elements.length; i<L; i++) {
+		if(hasClass(elements[i], 'slideshow')) {
+			slideshows.push(elements[i]);
+		}
+	}
+	var elements = document.getElementsByTagName('div');
+	for(var i=0,L=elements.length; i<L; i++) {
+		if(hasClass(elements[i], 'slideshow')) {
+			slideshows.push(elements[i]);
+		}
+	}
+	for(var i=0,L=slideshows.length; i<L; i++) {
+		new slideshow(slideshows[i]);
+	}
+}
+function slideshow(el) {
+	var obj = this;
+	var parent = el;
+	while ((parent = parent.parentNode) && parent != document.body) {
+		if (hasClass(parent,'content')) {
+			this.blockid = parent.id.replace(/_content/g,'');
+			break;
+		}
+	}
+	this.blockid = this.blockid ? this.blockid : el.parentNode.parentNode.id;
+	if(typeof slideshow.entities == 'undefined') {
+		slideshow.entities = [];
+	}
+	for(var i=0,L=slideshow.entities.length; i<L;i++) {
+		if(slideshow.entities[i].blockid == this.blockid) {
+			return ;
+		}
+	}
+	this.id = slideshow.entities.length;
+	slideshow.entities[this.id] = this;
+	this.container = el;
+	this.elements = [];
+	this.imgs = [];
+	this.imgLoad = [];
+	this.imgLoaded = 0;
+	this.index = this.length = 0;
+	var nodes = el.childNodes;
+	for(var i=0, L=nodes.length; i<L; i++) {
+		if (nodes[i].nodeType == 1) {
+			this.elements[this.length] = nodes[i];
+			this.length += 1;
+		}
+	}
+	for(var i=0, L=this.elements.length; i<L; i++) {
+		this.elements[i].style.display = "none";
+	}
+	this.container.parentNode.style.position = 'relative';
+	this.slidebar = document.createElement('div');
+	this.slidebar.className = 'slidebar';
+	this.slidebar.style.display = 'none';
+	var html = '<ul>';
+	for(var i=0; i<this.length; i++) {
+		html += '<li onmouseover="slideshow.entities[' + this.id + '].xactive(' + i + '); return false;">' + (i + 1).toString() + '</li>';
+	}
+	html += '</ul>';
+	this.slidebar.innerHTML = html;
+	this.container.parentNode.appendChild(this.slidebar);
+	this.controls = this.slidebar.getElementsByTagName('li');
+
+	this.active = function(index) {
+		this.elements[this.index].style.display = "none";
+		this.elements[index].style.display = "block";
+		this.controls[this.index].className = '';
+		this.controls[index].className = 'on';
+		this.index = index;
+	};
+	this.xactive = function(index) {
+		clearTimeout(this.timer);
+		this.active(index);
+		var ss = this;
+		this.timer = setTimeout(function(){
+			ss.run();
+		}, 8000);
+	};
+	this.run = function() {
+		var index = this.index + 1 < this.length ? this.index + 1 : 0;
+		this.active(index);
+		var ss = this;
+		this.timer = setTimeout(function(){
+			ss.run();
+		}, 2500);
+	};
+
+	var imgs = el.getElementsByTagName('img');
+	for(i=0, L=imgs.length; i<L; i++) {
+		this.imgs.push(imgs[i]);
+		this.imgLoad.push(new Image());
+		this.imgLoad[i].src = this.imgs[i].src;
+		this.imgLoad[i].onerror = function (){obj.imgLoaded ++;};
+	}
+
+	this.getSize = function (img) {
+		if (!img) return false;
+		this.width = img.width ? parseInt(img.width) : 0;
+		this.height = img.height ? parseInt(img.height) : 0;
+		var ele = img.parentNode;
+		while ((!this.width || !this.height) && !hasClass(ele,'slideshow') && ele != document.body) {
+			this.width = ele.style.width ? parseInt(ele.style.width) : 0;
+			this.height = ele.style.height ? parseInt(ele.style.height) : 0;
+			ele = ele.parentNode;
+		}
+		return true;
+	};
+
+	this.getSize(imgs[0]);
+
+	this.checkLoad = function () {
+		var obj = this;
+		for(i = 0;i < this.imgs.length;i++) {
+			if(this.imgLoad[i].complete && !this.imgLoad[i].status) {
+				this.imgLoaded++;
+				this.imgLoad[i].status = 1;
+			}
+		}
+		if(this.imgLoaded < this.imgs.length) {
+			if (!$(this.blockid+'_percent')) {
+				var dom = document.createElement('div');
+				dom.id = this.blockid+"_percent";
+				dom.style.width = this.width ? this.width+'px' : '150px';
+				dom.style.height = this.height ? this.height+'px' : '150px';
+				dom.style.lineHeight = this.height ? this.height+'px' : '150px';
+				dom.style.backgroundColor = '#ccc';
+				dom.style.textAlign = 'center';
+				dom.style.top = '0';
+				dom.style.left = '0';
+				el.parentNode.appendChild(dom);
+			}
+			el.parentNode.style.position = 'relative';
+			$(this.blockid+'_percent').innerHTML = (parseInt(this.imgLoaded / this.imgs.length * 100)) + '%';
+			setTimeout(function () {obj.checkLoad();}, 100)
+		} else {
+			if ($(this.blockid+'_percent')) el.parentNode.removeChild($(this.blockid+'_percent'));
+			this.container.style.display = 'block';
+			this.slidebar.style.display = '';
+			this.index = this.length -1;
+			this.run();
+		}
+	};
+	this.checkLoad();
+}
+</script>
+<style type="text/css">
+<!--
+body {
+	background-image: url();
+	background-color: #F7FAFF;
+
+}
+body,td,th,prelink {font-size: 12px;}
+.STYLE30 {color: #ea5f02; font-weight: bold; }
+.STYLE31 {color: #EA5F02}
+.STYLE33 {font-size: 13px}
+.font6 {font-size: 14px}
+.font01{
+	text-align:center;
+	font-size: 26px;
+	line-height: 150%;
+	font-family: "黑体" ,Arial Black,sans-serif;
+	font-weight:bolder;
+}
+.font02 {
+	font-size: 14px;
+	color: #797873;
+	line-height: 160%;
+	text-align:center;
+}
+/* 幻灯片 */
+ul,li{margin:0px 0px;padding:0px 0px;}
+img{border-width:0px;}
+.slideblock { position: relative; }
+	.slideshow { clear: both; }
+		.slideshow li { position: relative; overflow: hidden; }
+			.slideshow span.title { position: absolute; bottom: 0; left: 0; margin-bottom: 0; width: 100%; height: 32px; background-color: #000000; color: #FFFFFF !important; line-height: 32px; font-size: 14px; text-indent: 10px; opacity: 0.5; filter: alpha(opacity=50); overflow: hidden; }
+		.slidebar { position: absolute; top: 5px; left: 4px; }
+			.slidebar li { float: left; margin-right: 1px; width: 20px; height: 20px; background-color:#000000; line-height: 20px; text-align: center; font-size: 10px; color:#FFFFFF; overflow: hidden; opacity: 0.5; filter: alpha(opacity=50); cursor: pointer; }
+				.slidebar li.on { background-color: #FFF; color: #000; font-weight: 700; opacity: 0.8; filter: alpha(opacity=80); }
+-->
+</style>
+<script src="http://sy.01ny.cn/statics/epaper/dcjquery.js" type="text/javascript"></script>
+<script>
+var _hmt = _hmt || [];
+(function() {
+ var hm = document.createElement("script");
+ hm.src = "https://hm.baidu.com/hm.js?45ddd56c92036b89bd47d44b637b4076";
+ var s = document.getElementsByTagName("script")[0]; 
+ s.parentNode.insertBefore(hm, s);
+})();
+</script>
+</head>
+
+
+
+
+
+
+
+<SPAN id=leveldiv title=点击查看内容 
+style="BORDER-TOP-WIDTH: 0px; BORDER-LEFT-WIDTH: 0px; Z-INDEX: 100; LEFT: 233px; BORDER-BOTTOM-WIDTH: 0px; WIDTH: 210px; CURSOR: hand; POSITION: absolute; TOP: 123px; HEIGHT: 34px; BORDER-RIGHT-WIDTH: 0px"></SPAN>
+
+<body onLoad="initialize();initMPPage();MM_preloadImages('11.files/paper1_02.jpg')" text=#000000 vlink=#000000 alink=#ff0000 link=#000000 leftmargin=0 topmargin=0 marginheight="0" marginwidth="0">
+<script src="http://sy.01ny.cn/statics/epaper/epdl.js"></script>
+<div style="width:1002px;height:26px;margin:0px auto;background-color:#D8D8D8;font-size:14px;"><a href="http://epaper.01ny.cn" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">首页</a>|<a href="https://www.01ny.cn" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">南阳网</a>|<a href="http://sy.01ny.cn" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">光影中国</a>|<a href="http://s.01ny.cn" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">书记留言板</a>|<a href="http://m.01ny.cn/index.shtml" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">市长留言板</a>|<a href="http://epaper.01ny.cn/http_rb/" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">日报数字报</a>|<a href="http://epaper.01ny.cn/nywb/" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">晚报数字报</a>|<a href="http://epaper.01ny.cn/http_cb/" target="_blank" style="line-height:26px;margin:0px 10px;color:#990000;">晨报数字报</a></div>
+
+
+
+<table cellspacing=0 cellpadding=0 width=1002 align=center border=0 background="../../../tplimg/bg.jpg">
+ <tr>
+ <td valign=top><table width="355" border=0 align=right cellpadding=0 cellspacing=0>
+ <tr>
+ <td width="411" 
+ align=middle><table width="354" height="146" border=0 cellpadding=0 cellspacing=0>
+ <tr>
+ <td width="23" rowspan="3" valign="top"
+ 
+ ><img src="../../../tplimg/jwb_red_r1_c1.jpg" width="20" height="86"></td>
+ <td width="370" valign="top" bgcolor=#ffffff><img src="../../../tplimg/jwb_red_r1_c2.jpg" width="370" height="21"></td>
+ <td width="10" rowspan="2" valign="top" background=../../../tplimg/jwb_red_r6_c3.jpg><img src="../../../tplimg/jwb_red_r1_c3.jpg" width="9" height="110"></td>
+ </tr>
+ <tr>
+ <td width="350" height="550" bgcolor=#ffffff class="Ltd1"><MAP NAME="pagepicmap"><Area coords="11,228,211,228,211,409,11,409" shape="polygon" href="content_1060204.htm"><Area coords="221,232,336,232,336,446,221,446" shape="polygon" href="content_1060205.htm"><Area coords="11,417,212,417,212,541,11,541" shape="polygon" href="content_1060206.htm"><Area coords="221,454,338,454,338,544,221,544" shape="polygon" href="content_1060207.htm"><Area coords="171,10,337,10,337,86,171,86" shape="polygon" href="./content_1060202.htm"><Area coords="11,92,337,92,337,222,11,222" shape="polygon" href="content_1060203.htm"></MAP><img src=../../../page/1/2026-12/28/A1/20261228A1_brief.jpg border=0 width=350 height=550 USEMAP=#PagePicMap> </td>
+ </tr>
+ <tr>
+ <td width="370" align=left valign="top"><img src="../../../tplimg/jwb_red_r8_c2.jpg" width="370" height="7"></td>
+ <td valign="top"><img src="../../../tplimg/jwb_red_r8_c3.jpg" width="9" height="9"></td>
+ </tr>
+ </table>
+ <table width=353 border=0 cellpadding=5 cellspacing=0 style="MARGIN-BOTTOM: 3px">
+ <tr>
+ <td width="12" align=left>&nbsp;</td>
+ <td width="160" align=left>第A1版：<STRONG>时政要闻</STRONG></td>
+ <td width="98" align=right nowrap style="PADDING-RIGHT: 0px; PADDING-LEFT: 0px; PADDING-BOTTOM: 0px; PADDING-TOP: 0px"><a class=preart href="node_6.htm"><span style='font-size:12px;font-family:webdings'></span>下一版</a></td>
+ <td width="43" align=right valign=center nowrap style="PADDING-RIGHT: 5px"><a href=../../../page/1/2026-12/28/A1/20261228A1_pdf.pdf><IMG height=16 src="../../../tplimg/pdf.gif" width=16 border=0></a></td>
+ </tr>
+ </table>
+ <table cellspacing=0 cellpadding=4 width=400 border=0>
+ <tr>
+ <td width=50 align=left valign="top">&nbsp;</td>
+ <td width="325" align=left valign="top"><table width="100%" border="0" cellspacing="0" cellpadding="0" style="BORDER: #C0C0C0 1px solid">
+ <tr>
+ <td bgcolor="#FFFFFF" height="4"></td>
+ </tr>
+ <tr>
+ <td bgcolor="#FFFFFF" height="20" style="PADDING-LEFT: 10px;"><span class="STYLE30">标题导航</span></td>
+ </tr>
+ <tr>
+ <td bgcolor="#FFFFFF"><img src="../../../tplimg/image06.jpg"></td>
+ </tr>
+ <tr>
+ <td bgcolor="#FFFFFF" style="PADDING-LEFT: 10px;"><TABLE cellSpacing=0 cellPadding=1 border=0> <TBODY> <tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=content_1060204.htm><div style="display:inline" id=mp1060204>坚持稳中求进 坚定信心决心 推动高质量发展不断迈上新台阶</div></a> </td> </TR><tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=content_1060205.htm><div style="display:inline" id=mp1060205>全市重点项目暨“六张网” 项目第八次调度会召开</div></a> </td> </TR><tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=content_1060203.htm><div style="display:inline" id=mp1060203>持之以恒推进全面从严治党 以实际行动迎接党的二十一大胜利召开</div></a> </td> </TR><tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=content_1060206.htm><div style="display:inline" id=mp1060206>图片新闻</div></a> </td> </TR><tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=./content_1060202.htm><div style="display:inline" id=mp1060202>做好元旦春节期间正风肃纪工作</div></a> </td> </TR><tr> <TD class=default valign="top"> <img src="../../../tplimg/checkbox.gif" width="10" height="10"> </TD> <td class=default valign="top"> <a href=content_1060207.htm><div style="display:inline" id=mp1060207>发挥好代表桥梁作用 践行全过程人民民主</div></a> </td> </TR> </TBODY> </TABLE> </td>
+ </tr>
+ </table>
+				 
+				 
+							 </td>
+ </tr>
+ </table>
+		 
+		 <table cellspacing=0 cellpadding=4 width=400 border=0>
+ <tr> 
+ <td width="380" height="200" align=left valign="top">
+				 <script type="text/javascript">
+ (function() {
+ var s = "_" + Math.random().toString(36).slice(2);
+ document.write('<div style="" id="' + s + '"></div>');
+ (window.slotbydup = window.slotbydup || []).push({
+ id: "u3714877",
+ container: s
+ });
+ })();
+</script>
+<!-- 多条广告如下脚本只需引入一次 -->
+<script type="text/javascript" src="//cpro.baidustatic.com/cpro/ui/c.js" async="async" defer="defer" ></script>
+				 
+							 </td>
+ </tr>
+ </table>
+		 </td>
+ </tr>
+ </table></td>
+ <td valign=top width=600><table height=115 cellspacing=0 cellpadding=0 width="100%" border=0>
+ <tr>
+ <td height="80" colspan="2" align="right" valign="bottom" background="../../../tplimg/title_handan.jpg" style="background-repeat:no-repeat"><form method="post" action="http://search.01ny.cn/lyb/search/search">
+ <input type="text" style="background-color:Silver;" name="wd" />
+ <input type="hidden" name="category" value="rb" />
+ <input type="submit" style="height:18px;width:40px;border-style:solid;border-width:1px;cursor:pointer;" name="Submit" value="搜索" />
+</form><strong><a class="whitenav2" href="node_5.htm">返回首页</a> | <span onMouseOver="document.getElementById('bmdh').style.display = 'block';" onMouseOut="document.getElementById('bmdh').style.display = 'none';">版面导航</span> | <span onMouseOver="document.getElementById('btdh').style.display = 'block';" onMouseOut="document.getElementById('btdh').style.display = 'none';">标题导航</span></strong></td>
+ <td width="10%" rowspan="2" align=left valign=bottom class=stamp>&nbsp;</td>
+ </tr>
+		<tr>
+ <td colspan="2" height="10"></td>
+ </tr>
+		<tr>
+ <td colspan="2"></td>
+ </tr>
+		<tr>
+ <td colspan="2" height="10"></td>
+ </tr>
+ <tr>
+ <td width="47%" align="center" valign="top"><span class="default">
+ <strong>2026年12月28日</strong>
+ <strong>星期<font class=weekday>一</font></strong></span></td>
+ <td width="43%" align="center" valign="top">&nbsp;</td>
+ </tr>
+ </table>
+ <table style="background: #ffffff;" width="600" height="507" border=0 cellpadding=0 cellspacing=0>
+ <tr valign=top>
+ <td rowspan="4"><table width="100%" border="0" cellspacing="0" cellpadding="0">
+ <tr>
+ <td style="border-bottom:#787878 1px solid;" height="24"><table width="100%" border="0" cellspacing="0" cellpadding="0">
+ <tr>
+				 <td align="center" width="49%"> <a class=preart href="content_1060206.htm"><span style='font-size:12px;font-family:webdings'></span> 上一篇</a>&nbsp;&nbsp;<a class=preart href="content_1060207.htm">下一篇 <span style='font-size:12px;font-family:webdings'></span></a></td>
+ <td width="51%" align="right"><a onClick="zoomIn();" href=#>放大<img height=16 src="../../../tplimg/zoomin.gif" width=16 align=absMiddle border=0></a>
+<a onClick="zoomOut();" href=#>缩小<img height=16 src="../../../tplimg/zoomout.gif" width=16 align=absMiddle border=0></a>
+<a onClick="ozoom.style.zoom='100%';" href=#>默认<img height=16 src="../../../tplimg/zoomact.gif" width=16 align=absMiddle border=0></a></td>
+ </tr>
+ </table></td>
+ </tr>
+ <tr>
+ <td><!----------文章部分开始----------> 
+				<DIV>			 
+ 				<table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin: 10px 0;">
+				 <tr>
+					<td> <table cellspacing=0 cellpadding=5 width=100% border=0> <tbody> <tr valign=top> <td class="font02" align=center style="color: #827E7B;">中纪委印发通知</td> </TR> <tr valign=top> <td class="font01" align=center style="color: #0205FF;">做好元旦春节期间正风肃纪工作</td> </TR> <tr valign=top> <td class="font02" align=center style="color: #827E7B;"></td> </TR> <tr valign=top> <td class="font02" align=center>稿件来源：南阳日报-南阳网</td> </tr> </tbody> </table> </td>
+				 </tr>
+				 <tr>
+				 	<td style="padding: 10px 20px;" class="font6"><script language=javascript>
+								if(picResCount>0){
+									document.getElementById("picres").style.display="block";
+									document.write("<br>");
+								}
+ 			 				</script><DIV id=ozoom style="zoom:100%;FLOAT: left;text-indent:2em;"><founder-content><P> 新华社北京12月26日电（记者孙少龙）中共中央纪委日前印发通知，要求各级纪检监察机关做好2027年元旦春节期间正风肃纪工作，营造风清气正节日氛围。</P><P> 通知要求，各级纪检监察机关要把握岁末年初工作特点，坚决整治抓工作敷衍应付、搞总结弄虚作假、新官不理旧账、搞“政绩工程”等问题，坚决防范年底以总结和谋划工作为名随意向基层派任务、要材料，严肃纠治督查检查考核和调研过多过频等现象，督促规范创建示范、达标和评比表彰活动，保障广大干部有更多时间精力抓落实。</P><P> 节日期间“四风”问题易发多发。通知要求，各级纪检监察机关要从严查处违规违纪问题，对违规吃喝、违规收送礼品礼金、违规发放津贴补贴、违规操办宴席借机敛财、公车私用等问题零容忍，着力纠治由商人老板、管理对象和下属安排所谓“家宴”“家庭式”出游等行为，严查以拜年、走访、聚餐等名义搞串联、跑官要官，深挖党员干部赌博、酒驾醉驾背后的不正之风，深化风腐同查同治。（下转02版）</P></founder-content> <INPUT type=checkbox value=0 name=titlecheckbox sourceid="" style="display:none"></DIV></td>
+				 </tr>
+			 </table>
+			 </DIV>
+			 <!----------文章部分结束----------><div style="text-align:left;">(南阳网版权所有，未经书面授权禁止使用)</div>				</td>
+ </tr>
+ </table></td>
+ </tr>
+ </table></td>
+ </tr>
+ <tr>
+ <td colspan="2" valign="top"></td>
+ </tr>
+<tr> 
+ <td colspan="2" width="960" height="90" class="whitenav">
+	<script type="text/javascript">
+ (function() {
+ var s = "_" + Math.random().toString(36).slice(2);
+ document.write('<div style="" id="' + s + '"></div>');
+ (window.slotbydup = window.slotbydup || []).push({
+ id: "u572145",
+ container: s
+ });
+ })();
+</script>
+<!-- 多条广告如下脚本只需引入一次 -->
+<script type="text/javascript" src="//cpro.baidustatic.com/cpro/ui/c.js" async="async" defer="defer" ></script>
+	</td>
+ </tr>
+ <tr>
+ <td colspan="2" background="../../../tplimg/image05.jpg" height="24" class="whitenav">
+	<div align="center" style="color:#FFFFFF;"> </div> </td>
+ </tr>
+ <tr>
+ <td colspan="2" align="center" style="line-height: 120%"><table width="100%" border="0" cellspacing="0" cellpadding="0">
+ <tr>
+ <td width="19%" align="center">
+ <script language="JavaScript" type="text/javascript">
+ function submitCheck()
+ {
+		 if(document.all("content").value.length>1000){
+ alert("评论内容超过1000字！");
+ return false;
+ }
+ if(document.all("content").value.indexOf("<script")!=-1 ||document.all("content").value.indexOf("<\/")!=-1){
+ alert("评论内容含有特殊字符!");
+ return false;
+ }
+ if(document.all("content1").value == "")
+ {
+ alert("必须填写评论内容！");
+ return false;
+ }
+		 
+			document.commentform.isGuest.value = document.commentform.isGuest.checked;
+			document.commentform.rankRadio.value = document.commentform.rankRadio.checked;
+			document.commentform.content.value=escape(document.commentform.content1.value);
+			document.commentform.author.value=escape(document.commentform.author1.value);
+			if (document.commentform.title1.value == "")
+			{
+			 document.commentform.title1.value = document.commentform.title.value;
+				document.commentform.channelname1.value = document.commentform.channelname.value;
+				document.commentform.nodename1.value = document.commentform.nodename.value;
+				document.commentform.title.value=escape(document.commentform.title.value);
+				document.commentform.channelname.value=escape(document.commentform.channelname.value);
+				document.commentform.nodename.value=escape(document.commentform.nodename.value);
+			}
+			else{
+			 
+			 document.commentform.title.value = document.commentform.title1.value;
+				document.commentform.channelname.value = document.commentform.channelname1.value;
+				document.commentform.nodename.value = document.commentform.nodename1.value;
+			 document.commentform.title.value=escape(document.commentform.title.value);
+				document.commentform.channelname.value=escape(document.commentform.channelname.value);
+				document.commentform.nodename.value=escape(document.commentform.nodename.value);
+			}
+
+ 	document.commentform.submit();
+ }
+ function viewComment(){
+ 	 if (document.viewform.title1.value =="")
+	 {
+				document.viewform.title1.value = document.viewform.title.value;
+				document.viewform.channelname1.value = document.viewform.channelname.value;
+				document.viewform.nodename1.value = document.viewform.nodename.value;
+				document.viewform.title.value=escape(document.viewform.title.value);
+				document.viewform.nodename.value=escape(document.viewform.nodename.value);
+				document.viewform.channelname.value=escape(document.viewform.channelname.value);
+		}else
+		{
+				document.viewform.title.value = document.viewform.title1.value;
+				document.viewform.channelname.value = document.viewform.channelname1.value;
+				document.viewform.nodename.value = document.viewform.nodename1.value;
+				document.viewform.title.value=escape(document.viewform.title.value);
+				document.viewform.nodename.value=escape(document.viewform.nodename.value);
+				document.viewform.channelname.value=escape(document.viewform.channelname.value);
+		}
+ 		 document.viewform.submit();
+ 	
+			
+ 	}
+ </script>
+
+
+</td>
+ <td width="61%" align="center"><br> 版权所有<span class="STYLE31"> [南阳日报]</span><br>
+Copyright 2004 - <script type="text/javascript">var copyY=new Date();document.write(copyY.getFullYear())</script>　www.01ny.cn All Rights Reserved.　<a href="http://www.miitbeian.gov.cn" target="_blank">豫ICP备12012260号-3</a> <br>
+ <BR> </td>
+ <td width="20%"><!--合作伙伴：<a href="http://www.idoican.com.cn" target="_blank"><img src="../../../tplimg/idoican.gif" border="0"></a>--></td>
+ </tr>
+ </table> </td>
+ </tr>
+</table>
+<!-------bmdh版面导航------>
+<div id=bmdh style="display:none; position:absolute; left:800px; top:80px; filter:alpha(opacity=90);" onMouseOver="document.getElementById('bmdh').style.display = 'block';" onMouseOut="document.getElementById('bmdh').style.display = 'none';">
+ <TABLE width="200px" border=0 cellPadding=2 cellSpacing=0 bgcolor="#FFFFFF"> <TBODY> <TR id=row_black5 onMouseOver="Javascript:focus_row_black(5)" onMouseOut="Javascript:blur_row_black(5)"> <TD align=left>&nbsp;</TD> <TD align=left height=24 class="black" >&nbsp;<a href=node_5.htm class="black" id=pageLink>第A1版：时政要闻</a></TD> <TD width=28 align=middle noWrap> <a href=../../../page/1/2026-12/28/A1/20261228A1_pdf.pdf><IMG height=16 src="../../../tplimg/pdf.gif" width=16 border=0></a> </TD> </TR> <TR id=row_black6 onMouseOver="Javascript:focus_row_black(6)" onMouseOut="Javascript:blur_row_black(6)"> <TD align=left>&nbsp;</TD> <TD align=left height=24 class="black" >&nbsp;<a href=node_6.htm class="black" id=pageLink>第A2版：要闻</a></TD> <TD width=28 align=middle noWrap> <a href=../../../page/1/2026-12/28/A2/20261228A2_pdf.pdf><IMG height=16 src="../../../tplimg/pdf.gif" width=16 border=0></a> </TD> </TR> <TR id=row_black7 onMouseOver="Javascript:focus_row_black(7)" onMouseOut="Javascript:blur_row_black(7)"> <TD align=left>&nbsp;</TD> <TD align=left height=24 class="black" >&nbsp;<a href=node_7.htm class="black" id=pageLink>第A3版：要闻</a></TD> <TD width=28 align=middle noWrap> <a href=../../../page/1/2026-12/28/A3/20261228A3_pdf.pdf><IMG height=16 src="../../../tplimg/pdf.gif" width=16 border=0></a> </TD> </TR> <TR id=row_black8 onMouseOver="Javascript:focus_row_black(8)" onMouseOut="Javascript:blur_row_black(8)"> <TD align=left>&nbsp;</TD> <TD align=left height=24 class="black" >&nbsp;<a href=node_8.htm class="black" id=pageLink>第A4版：建设</a></TD> <TD width=28 align=middle noWrap> <a href=../../../page/1/2026-12/28/A4/20261228A4_pdf.pdf><IMG height=16 src="../../../tplimg/pdf.gif" width=16 border=0></a> </TD> </TR> </TBODY> </TABLE></div>
+<!-------bmdh版面导航END------>
+<!-- -------------------------标题导航-------------->
+<DIV id=btdh style="display:none; position:absolute; left:850px; top:80px; filter:alpha(opacity=90);" onMouseOver="document.getElementById('btdh').style.display = 'block';" onMouseOut="document.getElementById('btdh').style.display = 'none';">
+ <TABLE border=0 cellPadding=2 cellSpacing=0 bgcolor="#FFFFFF" width=277> <tbody> <tr height=27px id=row_black1060204 onMouseOver="Javascript:focus_row_black(1060204)" onMouseOut="Javascript:blur_row_black(1060204)"> <td width=10px></td> <td class="black"> <a href=content_1060204.htm>坚持稳中求进 坚定信心决心 推动高质量发展不断迈上新台阶</a> </td></TR> <tr height=27px id=row_black1060205 onMouseOver="Javascript:focus_row_black(1060205)" onMouseOut="Javascript:blur_row_black(1060205)"> <td width=10px></td> <td class="black"> <a href=content_1060205.htm>全市重点项目暨“六张网” 项目第八次调度会召开</a> </td></TR> <tr height=27px id=row_black1060203 onMouseOver="Javascript:focus_row_black(1060203)" onMouseOut="Javascript:blur_row_black(1060203)"> <td width=10px></td> <td class="black"> <a href=content_1060203.htm>持之以恒推进全面从严治党 以实际行动迎接党的二十一大胜利召开</a> </td></TR> <tr height=27px id=row_black1060206 onMouseOver="Javascript:focus_row_black(1060206)" onMouseOut="Javascript:blur_row_black(1060206)"> <td width=10px></td> <td class="black"> <a href=content_1060206.htm>图片新闻</a> </td></TR> <tr height=27px id=row_black1060202 onMouseOver="Javascript:focus_row_black(1060202)" onMouseOut="Javascript:blur_row_black(1060202)"> <td width=10px></td> <td class="black"> <a href=./content_1060202.htm>做好元旦春节期间正风肃纪工作</a> </td></TR> <tr height=27px id=row_black1060207 onMouseOver="Javascript:focus_row_black(1060207)" onMouseOut="Javascript:blur_row_black(1060207)"> <td width=10px></td> <td class="black"> <a href=content_1060207.htm>发挥好代表桥梁作用 践行全过程人民民主</a> </td></TR> </tbody></TABLE> 
+<!-- -------------------------标题导航 END -------------->
+</DIV>
+</body>
+</html><!--enpproperty <founder-date>2026-12-28</founder-date><founder-author></founder-author><founder-title>做好元旦春节期间正风肃纪工作</founder-title><founder-nodename></founder-nodename><founder-keyword></founder-keyword><founder-ip></founder-ip><founder-ChannelID>1</founder-ChannelID><founder-imp>0</founder-imp><founder-subtitle></founder-subtitle><founder-type>1</founder-type><founder-introtitle>中纪委印发通知</founder-introtitle><founder-pagepicurl>nyrb/page/1/2026-12/28/A1/20261228A1_icon.jpg</founder-pagepicurl><founder-pagenum>A1</founder-pagenum><founder-papername>南阳日报</founder-papername><founder-nodeid>5</founder-nodeid><founder-paperhead>nyrb/logo/</founder-paperhead> /enpproperty-->

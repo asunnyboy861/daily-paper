@@ -2,5 +2,6 @@
 
 import * as founder from './founder.js';
 import * as amuc from './amuc.js';
+import * as stdaily from './stdaily.js';
 
-export const adapters = { founder, amuc };
+export const adapters = { founder, amuc, stdaily };

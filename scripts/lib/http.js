@@ -47,7 +47,7 @@ function limiterFor(url) {
   return limiters.get(host);
 }
 
-async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, headers = {} } = {}) {
+async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, headers = {}, method = 'GET', json = undefined } = {}) {
   const hostname = new URL(url).hostname;
   const ip = resolveMap.get(hostname);
   const dispatcher = ip ? agentFor(hostname, ip) : undefined;
@@ -57,7 +57,9 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await undiciFetch(url, {
+        method,
         headers: { 'User-Agent': UA, Accept: '*/*', ...headers },
+        ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
         signal: ctrl.signal,
         redirect: 'follow',
         ...(dispatcher ? { dispatcher } : {}),
@@ -81,5 +83,16 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
 export const http = {
   get(url, opts = {}) {
     return limiterFor(url)(() => request(url, opts));
+  },
+  /** POST JSON（科技日报等 API 型站点使用）；返回 { status, text, json } 或 null(404) */
+  postJson(url, json, opts = {}) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*', ...(opts.headers || {}) };
+    return limiterFor(url)(async () => {
+      const r = await request(url, { ...opts, method: 'POST', json, headers });
+      if (!r) return null;
+      let parsed = null;
+      try { parsed = JSON.parse(r.text); } catch { /* 非 JSON 响应 */ }
+      return { ...r, json: parsed };
+    });
   },
 };
