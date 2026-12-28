@@ -4,16 +4,20 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: check forced-IP connectivity
+      - name: check worker proxy and china DoH
+        env:
+          PROXY_TOKEN: ${{ secrets.PROXY_TOKEN }}
+          PROXY_URL: ${{ secrets.PROXY_URL }}
         run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-          echo "== zzrb via real IP 121.42.235.139"
-          curl -sS -o /tmp/z.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve zzrb.zynews.cn:443:121.42.235.139 "https://zzrb.zynews.cn/html/2026-12/28/node_1.htm" 2>&1 | tail -2 || true
-          echo "== zzrb jpg via real IP"
-          curl -sS -o /dev/null -w "http=%{http_code} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve zzrb.zynews.cn:443:121.42.235.139 "https://zzrb.zynews.cn/page/1/2026-12/28/01/2026122801_brief.jpg" 2>&1 | tail -2 || true
-          echo "== hnsb via real IP 42.231.142.224"
-          curl -sS -o /tmp/h.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve newpaper.dahe.cn:443:42.231.142.224 "https://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" 2>&1 | tail -2 || true
-          echo "== hnsb via real IP 58.144.228.89"
-          curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve newpaper.dahe.cn:443:58.144.228.89 "https://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" 2>&1 | tail -2 || true
-          echo "--- zzrb body title"; grep -o '<title>[^<]*</title>' /tmp/z.html 2>/dev/null | head -1 || true
-          echo "--- hnsb body title"; grep -o '<title>[^<]*</title>' /tmp/h.html 2>/dev/null | head -1 || true
+          echo "== worker -> hnsb"
+          curl -sS -o /tmp/h.html -D /tmp/h.h -w "http=%{http_code} size=%{size_download} time=%{time_total}\n" --max-time 40 -H "x-proxy-token: $PROXY_TOKEN" "$PROXY_URL/?url=https%3A%2F%2Fnewpaper.dahe.cn%2Fhnsb%2Fhtml%2F2026-12%2F28%2Fnode_1.htm%3Fv%3D1" 2>&1 | tail -2 || true
+          grep -iE "x-proxy-colo|x-upstream-status" /tmp/h.h || true
+          grep -o '<title>[^<]*</title>' /tmp/h.html | head -1 || true
+          echo "== worker -> zzrb"
+          curl -sS -o /tmp/z.html -D /tmp/z.h -w "http=%{http_code} size=%{size_download}\n" --max-time 40 -H "x-proxy-token: $PROXY_TOKEN" "$PROXY_URL/?url=https%3A%2F%2Fzzrb.zynews.cn%2Fhtml%2F2026-12%2F28%2Fnode_1.htm" 2>&1 | tail -2 || true
+          grep -iE "x-proxy-colo|x-upstream-status" /tmp/z.h || true
+          grep -o '<title>[^<]*</title>' /tmp/z.html | head -1 || true
+          echo "== alidns doh"
+          curl -sS --max-time 15 -H "accept: application/dns-json" "https://dns.alidns.com/resolve?name=zzrb.zynews.cn&type=A" | head -c 400; echo
+          echo "== doh.pub"
+          curl -sS --max-time 15 -H "accept: application/dns-json" "https://doh.pub/dns-query?name=zzrb.zynews.cn&type=A" | head -c 400; echo

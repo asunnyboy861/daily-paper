@@ -1,0 +1,8 @@
+name = "dp-fetch-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Smart Placement：让 Worker 尽量在靠近目标站点（中国）的边缘节点执行，
+# 用于绕过部分报纸站点对海外 IP 的 DNS 污染 / WAF 拦截
+[placement]
+mode = "smart"
