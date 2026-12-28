@@ -1,0 +1,336 @@
+// 方正电子报（Founder）通用适配器：郑州日报 / 河南商报共用，行为差异全部由 papers.json 的 config 驱动
+// 契约：fetchIssue(paper, date, ctx) → Promise<Issue | null>
+//   - 返回 null：当日未出刊（入口 404 / 日期标记不符）
+//   - 抛出 Error：网络或结构异常（由 sync.js 捕获并保留 lastGood）
+
+import * as cheerio from 'cheerio';
+import {
+  absUrl, normalizePageName, parsePageNo, sanitizeContent, toText, extractImages,
+} from '../scripts/lib/text.js';
+import { weekdayOf } from '../scripts/lib/date.js';
+
+const fill = (tpl, d) => tpl
+  .replaceAll('{YYYY}', d.slice(0, 4))
+  .replaceAll('{MM}', d.slice(5, 7))
+  .replaceAll('{DD}', d.slice(8, 10));
+
+/** 解析 zzrb 文章/版面页底部的 <!--enpproperty <founder-xxx>…</founder-xxx> …--> 注释 */
+function parseFounderMeta(html) {
+  const meta = {};
+  const block = html.match(/<!--\s*enpproperty([\s\S]*?)-->/);
+  if (!block) return meta;
+  const re = /<founder-([\w-]+)>([\s\S]*?)<\/founder-\1>/g;
+  let m;
+  while ((m = re.exec(block[1]))) meta[m[1]] = m[2].trim();
+  return meta;
+}
+
+function normalizeDate(raw) {
+  const s = String(raw || '');
+  let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  return s.trim();
+}
+
+/** 日期一致性校验：防止 CMS 回退旧期被当成新期 */
+function matchDate($, html, cfg, date) {
+  const dm = cfg.dateMarker || {};
+  if (dm.type === 'founder-date') {
+    const meta = parseFounderMeta(html);
+    const v = (meta.date || $('founder-date').first().text() || '').trim();
+    return v.startsWith(date);
+  }
+  if (dm.type === 'input') {
+    const v = ($(dm.selector || 'input[name=activeDate]').attr(dm.attr || 'value') || '').trim();
+    return v === date;
+  }
+  return true;
+}
+
+function pageNameFromFirstPage($) {
+  const title = $('title').text().split(/--|——|－/)[0].trim();
+  if (/^\d{1,3}版/.test(title)) return title;
+  const summary = $('.pic-info-summary').first().text().trim();
+  return summary || title;
+}
+
+function pageSortKey(pageNo) {
+  const m = String(pageNo || '').match(/^([A-Z]*)(\d+)$/i);
+  if (!m) return [pageNo || '', 0];
+  return [m[1].toUpperCase(), Number(m[2])];
+}
+
+function discoverPages(first$, firstUrl, cfg) {
+  const list = [];
+  const seen = new Map();
+  const add = (href, name) => {
+    if (!href) return;
+    const raw = String(href).trim();
+    if (!/^node_\d+\.htm$/i.test(raw)) return; // 只接受相对版面链接，排除站外/菜单绝对 URL
+    const url = absUrl(raw, firstUrl);
+    if (seen.has(url)) {
+      const p = seen.get(url);
+      if (name && !p.rawName) p.rawName = name;
+      return;
+    }
+    const p = { url, rawName: name || '' };
+    seen.set(url, p);
+    list.push(p);
+  };
+
+  if (cfg.entryMode === 'index') {
+    // 郑州日报：索引页 → 首页面（node_3.htm）不在导航里，需要补上；其余版面从导航取
+    add(new URL(firstUrl).pathname.split('/').pop(), pageNameFromFirstPage(first$));
+    first$(cfg.pageNavSelector).each((_, a) => add(first$(a).attr('href'), first$(a).text().trim()));
+  } else {
+    // 河南商报：首页面即入口，版面目录（含当前页）给出全部版面
+    first$(cfg.pageNavSelector).each((_, a) => add(first$(a).attr('href'), first$(a).text().trim()));
+    if (!list.length) add(new URL(firstUrl).pathname.split('/').pop(), pageNameFromFirstPage(first$));
+  }
+
+  return list.map((p) => {
+    const name = normalizePageName(p.rawName, '');
+    return { ...p, name };
+  });
+}
+
+function pickPdf($, page, cfg, pageUrl) {
+  const pdfCfg = cfg.pdf || {};
+  const selector = pdfCfg.selector || 'a[href$=".pdf"]';
+
+  // hnsb：在版面目录项内取本版 PDF（按版面名匹配，兼容入口 node_1.htm?v=1 与 node_1846.htm 两种 URL）
+  if (pdfCfg.itemSelector) {
+    const items = $(pdfCfg.itemSelector);
+    for (const el of items.toArray()) {
+      const $el = $(el);
+      const anchor = $el.find('a[href^="node_"]').first();
+      const nm = anchor.text().trim();
+      if (nm && nm === page.name) {
+        const href = $el.find(selector).first().attr('href');
+        if (href) return absUrl(href, pageUrl);
+      }
+    }
+  }
+
+  const all = $(selector).map((_, a) => absUrl($(a).attr('href'), pageUrl)).get().filter(Boolean);
+  if (!all.length) return null;
+  if (pdfCfg.matchByPageDir && page.pageNo) {
+    const re = new RegExp(`/${page.pageNo}/[^/]+\\.pdf$`, 'i');
+    return all.find((u) => re.test(u)) || all[0];
+  }
+  return all[0];
+}
+
+function pickImageSources($, page, cfg, pageUrl) {
+  const pi = cfg.pageImage || {};
+  const fallbackRaw = pi.fallbackSelector ? $(pi.fallbackSelector).first().attr('src') : null;
+
+  if (pi.mode === 'official-full') {
+    const raw = $(pi.previewSelector || 'img').first().attr('src');
+    if (!raw) return { imageSource: null, imageFallback: null };
+    const preview = absUrl(raw, pageUrl);
+    let full = preview;
+    if (Array.isArray(pi.replace) && pi.replace.length === 2) full = preview.replace(pi.replace[0], pi.replace[1]);
+    return { imageSource: full, imageFallback: preview };
+  }
+  // pdf-render：无可用大图，交给图片管线用官方 PDF 渲染；预览图仅作兜底
+  return { imageSource: null, imageFallback: fallbackRaw ? absUrl(fallbackRaw, pageUrl) : null };
+}
+
+function collectArticleLinks($, pageUrl) {
+  const out = [];
+  const seen = new Set();
+  const push = (href, title) => {
+    if (!href) return;
+    const abs = absUrl(href, pageUrl);
+    const m = abs.match(/content_(\d+(?:_\d+)?)\.htm/i);
+    if (!m || seen.has(abs)) return;
+    seen.add(abs);
+    out.push({ id: m[1], url: abs, title: String(title || '').trim() });
+  };
+  $('area[href*="content_"]').each((_, el) => push($(el).attr('href'), $(el).attr('title') || $(el).attr('alt')));
+  $('a[href*="content_"]').each((_, el) => push($(el).attr('href'), $(el).text().trim() || $(el).attr('title')));
+  return out;
+}
+
+function textOf($, selector) {
+  if (!selector) return '';
+  const t = $(selector).first().text();
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+async function fetchArticle(link, page, paper, cfg, ctx) {
+  const res = await ctx.http.get(link.url);
+  if (!res || !res.text) return null;
+  const html = res.text;
+  const $ = cheerio.load(html);
+  const ac = cfg.article || {};
+
+  let title = '';
+  let subtitle = '';
+  let headline = '';
+  let summary = '';
+  let author = '';
+  let publishedAt = '';
+
+  if (ac.metaComment) {
+    const meta = parseFounderMeta(html);
+    title = meta.title || '';
+    subtitle = meta.subtitle || '';
+    author = meta.author || '';
+    publishedAt = meta.date || '';
+    if (!title) {
+      const m = html.match(/__\$title\s*=\s*'([^']*)'/);
+      if (m) title = m[1];
+    }
+    if (!publishedAt) {
+      const m = html.match(/__\$pubtime\s*=\s*'([^']*)'/);
+      if (m) publishedAt = m[1];
+    }
+  } else {
+    title = textOf($, ac.title || 'h1');
+    headline = textOf($, ac.headline);
+    subtitle = textOf($, ac.subtitle);
+    summary = textOf($, ac.summary);
+    publishedAt = textOf($, ac.datesource);
+  }
+
+  if (!title || title.startsWith('无标题')) title = link.title || '';
+  if (!title) title = $('title').text().replace(/--.*$/, '').trim();
+
+  const contentSelector = ac.contentSelector || 'founder-content';
+  const rawContent = $(contentSelector).first().html() || '';
+  const contentHtml = sanitizeContent(rawContent, link.url);
+  const contentText = toText(contentHtml);
+
+  const images = extractImages(contentHtml);
+  if (ac.imagesSelector) {
+    $(ac.imagesSelector).each((_, el) => {
+      const src = $(el).attr('src');
+      if (src) {
+        const abs = absUrl(src, link.url);
+        if (!images.includes(abs)) images.push(abs);
+      }
+    });
+  }
+
+  // 官方站点偶发空占位条目（标题"无标题"、正文空、无图）：跳过，不计入本期
+  const emptyTitle = !title || title.startsWith('无标题');
+  if (emptyTitle && contentText.length < 5 && images.length === 0) return null;
+
+  return {
+    id: link.id,
+    title,
+    subtitle,
+    headline,
+    summary,
+    author,
+    pageNo: page.pageNo,
+    pageName: page.name,
+    url: link.url,
+    publishedAt: normalizeDate(publishedAt),
+    contentHtml,
+    contentText,
+    images,
+    wordCount: contentText.replace(/\s/g, '').length,
+  };
+}
+
+export async function fetchIssue(paper, date, ctx) {
+  const cfg = paper.config || {};
+  const entryUrl = absUrl(fill(cfg.entry, date), cfg.baseUrl);
+  const entryRes = await ctx.http.get(entryUrl);
+  if (!entryRes || !entryRes.text || /<title>\s*404/i.test(entryRes.text)) return null;
+  const entry$ = cheerio.load(entryRes.text);
+
+  // 1) 定位首页面（01 版）
+  let firstUrl = entryUrl;
+  let firstHtml = entryRes.text;
+  let first$ = entry$;
+  if (cfg.entryMode === 'index') {
+    const href = entry$('a[href^="node_"]').first().attr('href');
+    if (!href) throw new Error(`index 页缺少 node_ 链接: ${entryUrl}`);
+    firstUrl = absUrl(href, entryUrl);
+    const r = await ctx.http.get(firstUrl);
+    if (!r || !r.text) throw new Error(`首页面抓取失败: ${firstUrl}`);
+    firstHtml = r.text;
+    first$ = cheerio.load(firstHtml);
+  }
+
+  // 2) 日期标记校验（不符 → 视为未出刊）
+  if (!matchDate(first$, firstHtml, cfg, date)) {
+    ctx.log?.warn?.(`[${paper.id}] 日期标记与 ${date} 不一致，视为未出刊`);
+    return null;
+  }
+
+  // 3) 版面列表
+  const rawPages = discoverPages(first$, firstUrl, cfg);
+  if (!rawPages.length) throw new Error(`未发现任何版面: ${entryUrl}`);
+
+  const pages = [];
+  for (const p of rawPages) {
+    let $ = first$;
+    if (p.url !== firstUrl) {
+      const r = await ctx.http.get(p.url);
+      if (!r || !r.text) {
+        ctx.log?.warn?.(`[${paper.id}] 版面抓取失败，跳过: ${p.url}`);
+        continue;
+      }
+      $ = cheerio.load(r.text);
+    }
+    const pdfUrl = pickPdf($, p, cfg, p.url);
+    const pageNo = parsePageNo(p.name, pdfUrl) || parsePageNo('', p.url);
+    const name = normalizePageName(p.name || p.rawName, pageNo);
+    const { imageSource, imageFallback } = pickImageSources($, p, cfg, p.url);
+    const links = collectArticleLinks($, p.url);
+    pages.push({
+      pageNo,
+      name,
+      nodeUrl: p.url,
+      imageSource,
+      imageFallback,
+      pdfUrl,
+      articleIds: links.map((l) => l.id),
+      _links: links,
+    });
+  }
+
+  pages.sort((a, b) => {
+    const [pa, na] = pageSortKey(a.pageNo);
+    const [pb, nb] = pageSortKey(b.pageNo);
+    return pa === pb ? na - nb : pa.localeCompare(pb);
+  });
+
+  // 4) 文章（顺序抓取；http 层已限制同 host 并发 ≤ 2）
+  const articles = [];
+  for (const page of pages) {
+    for (const link of page._links) {
+      try {
+        const a = await fetchArticle(link, page, paper, cfg, ctx);
+        if (a) articles.push(a);
+        else ctx.log?.warn?.(`[${paper.id}] 文章为空，跳过: ${link.url}`);
+      } catch (e) {
+        ctx.log?.warn?.(`[${paper.id}] 文章抓取失败，跳过 ${link.url}: ${e.message}`);
+      }
+    }
+  }
+
+  if (!pages.length || !articles.length) throw new Error(`版面或文章为空: ${entryUrl}`);
+
+  // 版面 articleIds 只保留成功入库的文章（跳过空占位/抓取失败的文章）
+  const articleIdSet = new Set(articles.map((a) => a.id));
+  for (const p of pages) p.articleIds = (p.articleIds || []).filter((id) => articleIdSet.has(id));
+
+  return {
+    paperId: paper.id,
+    paperName: paper.name,
+    date,
+    weekday: weekdayOf(date),
+    issueUrl: firstUrl,
+    sourceHome: paper.homepage,
+    pages: pages.map(({ _links, ...rest }) => rest),
+    articles,
+  };
+}

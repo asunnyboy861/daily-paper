@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "site": {
+    "name": "今报",
+    "tagline": "每日数字报 · 与官方同步",
+    "timezone": "Asia/Shanghai",
+    "repo": "asunnyboy861/daily-paper",
+    "url": "https://asunnyboy861.github.io/daily-paper/"
+  },
+  "papers": [
+    {
+      "id": "zzrb",
+      "name": "郑州日报",
+      "shortName": "郑报",
+      "publisher": "郑州日报社",
+      "region": "河南·郑州",
+      "homepage": "https://zzrb.zynews.cn/",
+      "accent": "#b3261e",
+      "enabled": true,
+      "adapter": "founder",
+      "publishDays": [0, 1, 2, 3, 4, 5, 6],
+      "config": {
+        "baseUrl": "https://zzrb.zynews.cn",
+        "dateDir": "/html/{YYYY}-{MM}/{DD}",
+        "entry": "/html/{YYYY}-{MM}/{DD}/node_1.htm",
+        "entryMode": "index",
+        "encoding": "utf-8",
+        "pageNavSelector": "a#pageLink[href^='node_']",
+        "pageNameFrom": "anchor",
+        "dateMarker": { "type": "founder-date" },
+        "pdf": { "selector": "a[href$='_pdf.pdf']", "matchByPageDir": true },
+        "pageImage": { "mode": "pdf-render", "width": 1400, "quality": 80, "fallbackSelector": "img[src*='_brief.jpg']" },
+        "storePdf": false,
+        "article": {
+          "metaComment": "enpproperty",
+          "title": "founder-title",
+          "subtitle": "founder-subtitle",
+          "author": "founder-author",
+          "publishedAt": "founder-date",
+          "contentSelector": "founder-content"
+        }
+      }
+    },
+    {
+      "id": "hnsb",
+      "name": "河南商报",
+      "shortName": "商报",
+      "publisher": "河南商报社（大河网）",
+      "region": "河南·郑州",
+      "homepage": "https://newpaper.dahe.cn/hnsb/",
+      "accent": "#1f5fa8",
+      "enabled": true,
+      "adapter": "founder",
+      "publishDays": [1, 2, 3, 4, 5],
+      "config": {
+        "baseUrl": "https://newpaper.dahe.cn",
+        "dateDir": "/hnsb/html/{YYYY}-{MM}/{DD}",
+        "entry": "/hnsb/html/{YYYY}-{MM}/{DD}/node_1.htm?v=1",
+        "entryMode": "firstPage",
+        "encoding": "utf-8",
+        "pageNavSelector": ".layout-catalogue-list a[href^='node_']",
+        "pageNameFrom": "anchor",
+        "dateMarker": { "type": "input", "selector": "input[name='activeDate']", "attr": "value" },
+        "pdf": { "selector": "a.pdf[href$='.pdf']", "matchByPageDir": false, "itemSelector": ".layout-catalogue-item" },
+        "pageImage": { "mode": "official-full", "previewSelector": "img#Bantu", "replace": ["_s.jpg", ".jpg"], "width": 1600, "quality": 80 },
+        "storePdf": false,
+        "article": {
+          "title": "#news_content h1",
+          "headline": "h3.headline",
+          "subtitle": "h3.subtitle",
+          "summary": "h2.summary",
+          "datesource": "p.datesource",
+          "contentSelector": "#articleContent",
+          "imagesSelector": "#imgTextBox img"
+        }
+      }
+    }
+  ]
+}

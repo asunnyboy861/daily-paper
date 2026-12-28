@@ -1,0 +1,188 @@
+// 每日同步主流程：
+//   node scripts/sync.js [--paper zzrb] [--date 2026-12-28] [--force] [--dry-run]
+// 环境变量：FORCE=true（仅字符串 'true' 为真）、ONLY_PAPER=<id>；CLI 参数优先
+// 规则：仅保留最新一期；当日已 ok 则跳过；非出版日 → holiday；入口无刊 → pending（≥12:00 升级 error）；
+//       失败保留 lastGood；图片与 issue.json 先写临时目录，校验通过后原子替换
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { adapters } from '../adapters/index.js';
+import { http } from './lib/http.js';
+import { todayCST, weekdayOf, weekdayNum, nowHM, buildId } from './lib/date.js';
+import { processIssue } from './lib/image.js';
+import {
+  LATEST, readIssue, readIndex, writeIndex, prepareTmp, commitTmp, discardTmp, exists,
+} from './lib/store.js';
+import { validateIssue } from './validate.js';
+import { sha256, canonicalJSON } from './lib/text.js';
+
+function parseArgs(argv) {
+  const out = { dryRun: false, force: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--dry-run') out.dryRun = true;
+    else if (a === '--force') out.force = true;
+    else if (a === '--paper') out.paper = argv[++i];
+    else if (a === '--date') out.date = argv[++i];
+  }
+  return out;
+}
+
+const args = parseArgs(process.argv.slice(2));
+const force = args.force || process.env.FORCE === 'true';
+const onlyPaper = args.paper || process.env.ONLY_PAPER || '';
+const dryRun = Boolean(args.dryRun);
+const date = args.date || todayCST();
+const registry = JSON.parse(await fs.readFile('papers.json', 'utf8'));
+const prevIndex = (await readIndex()) || { schemaVersion: 1, papers: [] };
+const prevById = new Map((prevIndex.papers || []).map((p) => [p.id, p]));
+
+async function hasCover(paperId) {
+  return exists(path.join(LATEST, paperId, 'cover.webp'));
+}
+
+async function indexEntry(paper, issue, status, message) {
+  const cover = issue && (await hasCover(paper.id)) ? `data/latest/${paper.id}/cover.webp` : null;
+  return {
+    id: paper.id,
+    name: paper.name,
+    region: paper.region,
+    accent: paper.accent,
+    date: issue?.date || null,
+    weekday: issue?.date ? weekdayOf(issue.date) : null,
+    status,
+    message: message || '',
+    cover,
+    issue: issue ? `data/latest/${paper.id}/issue.json` : null,
+    pageCount: issue?.pageCount || 0,
+    articleCount: issue?.articleCount || 0,
+    syncedAt: issue?.fetchedAt || null,
+    source: paper.homepage,
+    sourceIssue: issue?.issueUrl || null,
+  };
+}
+
+function placeholderEntry(paper) {
+  return {
+    id: paper.id, name: paper.name, region: paper.region, accent: paper.accent,
+    date: null, weekday: null, status: 'pending', message: '尚未同步', cover: null, issue: null,
+    pageCount: 0, articleCount: 0, syncedAt: null, source: paper.homepage, sourceIssue: null,
+  };
+}
+
+function finalize(issue) {
+  const final = { schemaVersion: 1, ...issue, status: 'ok', fetchedAt: new Date().toISOString() };
+  final.pageCount = final.pages.length;
+  final.articleCount = final.articles.length;
+  const forHash = { ...final };
+  delete forHash.fetchedAt;
+  delete forHash.contentHash;
+  final.contentHash = `sha256:${sha256(canonicalJSON(forHash))}`;
+  return final;
+}
+
+const indexPapers = [];
+const report = [];
+let hadError = false;
+
+for (const paper of registry.papers.filter((p) => p.enabled)) {
+  // --paper 模式：其他报纸沿用上一次的 index 条目
+  if (onlyPaper && paper.id !== onlyPaper) {
+    const prev = prevById.get(paper.id);
+    if (prev) { indexPapers.push(prev); continue; }
+    const existing = await readIssue(paper.id);
+    indexPapers.push(existing ? await indexEntry(paper, existing, 'ok', '') : placeholderEntry(paper));
+    continue;
+  }
+
+  const log = (msg) => console.log(`[${paper.id}] ${msg}`);
+  const existing = await readIssue(paper.id);
+
+  // 幂等：当日已同步成功 → 跳过
+  if (!force && existing?.date === date && existing?.status === 'ok') {
+    log(`skip：${date} 已同步`);
+    indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
+    report.push({ id: paper.id, status: 'skip' });
+    continue;
+  }
+
+  // 休刊日：不请求源站，保留最新一期
+  if (!force && !paper.publishDays.includes(weekdayNum(date))) {
+    const msg = `今日休刊（${weekdayOf(date)}）· 为您展示最新一期 ${existing?.date || '—'}`;
+    log(`holiday：${msg}`);
+    indexPapers.push(await indexEntry(paper, existing, 'holiday', msg));
+    report.push({ id: paper.id, status: 'holiday' });
+    continue;
+  }
+
+  const adapter = adapters[paper.adapter];
+  if (!adapter) {
+    console.error(`[${paper.id}] 未知适配器: ${paper.adapter}`);
+    hadError = true;
+    indexPapers.push(await indexEntry(paper, existing, 'error', '同步失败，展示上一期；我们正在重试'));
+    report.push({ id: paper.id, status: 'error', error: 'unknown adapter' });
+    continue;
+  }
+
+  try {
+    const t0 = Date.now();
+    const issue = await adapter.fetchIssue(paper, date, { http, log: console });
+
+    if (!issue) {
+      const late = nowHM() >= '12:00';
+      const st = late ? 'error' : 'pending';
+      const msg = late ? '同步失败，展示上一期；我们正在重试' : `今日尚未发布，先看上一期 ${existing?.date || '—'}`;
+      if (late) hadError = true;
+      log(`${st}：${msg}`);
+      indexPapers.push(await indexEntry(paper, existing, st, msg));
+      report.push({ id: paper.id, status: st });
+      continue;
+    }
+
+    if (issue.date !== date) throw new Error(`日期不一致: issue.date=${issue.date} != ${date}`);
+
+    if (dryRun) {
+      log(`dry-run：${issue.pages.length} 版 / ${issue.articles.length} 篇`);
+      for (const p of issue.pages) {
+        const img = p.imageSource ? 'official-full' : (p.pdfUrl ? 'pdf-render' : 'none');
+        log(`  版面 ${p.pageNo} ${p.name} | pdf=${p.pdfUrl ? 'Y' : 'N'} | img=${img} | 文章 ${p.articleIds.length}`);
+      }
+      log(`  首篇：${issue.articles[0]?.title}`);
+      indexPapers.push(existing ? await indexEntry(paper, existing, 'ok', '') : placeholderEntry(paper));
+      report.push({ id: paper.id, status: 'dry-run', pages: issue.pages.length, articles: issue.articles.length });
+      continue;
+    }
+
+    const tmp = await prepareTmp(paper.id);
+    try {
+      const img = await processIssue(paper, issue, tmp);
+      const final = finalize(issue);
+      const errs = validateIssue(paper, final, tmp);
+      if (errs.length) throw new Error(`校验失败: ${errs.join('; ')}`);
+      await fs.writeFile(path.join(tmp, 'issue.json'), `${JSON.stringify(final, null, 2)}\n`);
+      await commitTmp(paper.id);
+      log(`ok：${final.date} ${final.pages.length} 版 / ${final.articles.length} 篇 / 图片 ${img.images} 张 / 用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      indexPapers.push(await indexEntry(paper, final, 'ok', ''));
+      report.push({ id: paper.id, status: 'ok', pages: final.pages.length, articles: final.articles.length, images: img.images });
+    } catch (e) {
+      await discardTmp(paper.id);
+      throw e;
+    }
+  } catch (e) {
+    console.error(`[${paper.id}] 同步失败: ${e.message}`);
+    hadError = true;
+    indexPapers.push(await indexEntry(paper, existing, 'error', '同步失败，展示上一期；我们正在重试'));
+    report.push({ id: paper.id, status: 'error', error: e.message });
+  }
+}
+
+if (!dryRun) {
+  await writeIndex({
+    schemaVersion: 1,
+    buildId: buildId(),
+    generatedAt: new Date().toISOString(),
+    papers: indexPapers,
+  });
+  console.log(`index.json 已更新：${indexPapers.map((p) => `${p.id}:${p.status}@${p.date || '-'}`).join(' | ')}`);
+}
+if (hadError) process.exitCode = 1;

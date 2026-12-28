@@ -1,0 +1,108 @@
+name: sync-and-deploy
+
+on:
+  schedule:
+    - cron: '0 22,0,2,4 * * *'   # UTC → 北京时间 06:00 / 08:00 / 10:00 / 12:00
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '强制重新抓取（忽略当日已同步）'
+        type: boolean
+        default: false
+      paper:
+        description: '仅同步指定报纸 id（留空=全部）'
+        type: string
+        default: ''
+
+permissions:
+  contents: write     # 推送 data 分支
+  pages: write        # 部署 Pages
+  id-token: write     # deploy-pages 需要
+  issues: write       # 失败告警建 Issue
+
+concurrency:
+  group: sync-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run offline contract tests
+        run: npm test
+
+      - name: Restore latest data from data branch (lastGood)
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch origin data --depth=1
+            git checkout FETCH_HEAD -- data || true
+          fi
+          ls -la data/latest 2>/dev/null || true
+
+      - name: Sync latest issues
+        id: sync
+        continue-on-error: true      # 单报失败不阻断 lastGood 的构建与部署
+        env:
+          FORCE: ${{ inputs.force }}
+          ONLY_PAPER: ${{ inputs.paper }}
+          TZ: Asia/Shanghai
+        run: node scripts/sync.js
+
+      - name: Validate data
+        run: node scripts/validate.js
+
+      - name: Push latest-only data branch (orphan single commit)
+        run: |
+          set -e
+          if [ ! -d data/latest ]; then echo "no data/latest, skip data branch push"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data-next
+          git rm -r --cached . -q
+          git add -f data
+          git commit -m "data: latest issues $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push --force origin data-next:data
+          git checkout -f main
+
+      - name: Build site
+        run: node scripts/build.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Alert on failure
+        if: failure() || steps.sync.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create --title "同步失败 $(date -u +%F)" \
+            --body "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            || true
+
+      - name: Mark run failed if sync had errors
+        if: steps.sync.outcome == 'failure'
+        run: exit 1

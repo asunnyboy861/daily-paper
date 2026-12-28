@@ -1,0 +1,671 @@
+// 静态站点生成器（预渲染，利于 SEO）：
+//   site/ + data/latest/ → dist/
+//   生成：首页、每报阅读页、每篇文章页、关于页、404、robots.txt、sitemap.xml、feed.xml、manifest.webmanifest
+// 运行：node scripts/build.js
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { todayCST, cnDate, buildId as makeBuildId } from './lib/date.js';
+import { escapeHtml as esc, truncate, extractImages } from './lib/text.js';
+
+const OUT = 'dist';
+const registry = JSON.parse(await fs.readFile('papers.json', 'utf8'));
+const site = registry.site || {};
+const SITE_NAME = site.name || '今报';
+const SITE_TAGLINE = site.tagline || '每日数字报 · 与官方同步';
+const SITE_URL = (process.env.SITE_URL || site.url || 'https://asunnyboy861.github.io/daily-paper/').replace(/\/+$/, '');
+const BASE = new URL(`${SITE_URL}/`).pathname.replace(/\/+$/, ''); // '' 或 '/daily-paper'
+const BUILD_ID = process.env.BUILD_ID || makeBuildId();
+const BUILD_TIME = new Date();
+
+const url = (p = '') => `${BASE}/${String(p).replace(/^\/+/, '')}`;
+const abs = (p = '') => `${SITE_URL}/${String(p).replace(/^\/+/, '')}`;
+
+const index = JSON.parse(await fs.readFile('data/latest/index.json', 'utf8'));
+const paperMeta = new Map(registry.papers.map((p) => [p.id, p]));
+const entries = (index.papers || []).filter((e) => paperMeta.has(e.id));
+const issueById = new Map();
+for (const e of entries) {
+  if (!e.issue) continue;
+  try { issueById.set(e.id, JSON.parse(await fs.readFile(e.issue, 'utf8'))); } catch { /* ignore */ }
+}
+
+const STATUS = {
+  ok: { cls: 'ok', label: '今日已同步' },
+  holiday: { cls: 'muted', label: '今日休刊' },
+  pending: { cls: 'warn', label: '今日尚未发布' },
+  error: { cls: 'err', label: '同步失败' },
+};
+
+function fmtHM(iso) {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  } catch { return ''; }
+}
+
+function fmtDateTime(iso) {
+  if (!iso) return '';
+  try {
+    const p = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(iso));
+    const g = (t) => p.find((x) => x.type === t)?.value || '';
+    return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}`;
+  } catch { return ''; }
+}
+
+const rfc822 = (dateStr) => new Date(`${dateStr}T08:00:00+08:00`).toUTCString();
+
+function pageLabel(page) {
+  const m = String(page.name || '').match(/^([A-Z]?\d{1,3})版[：:]\s*(.*)$/);
+  if (m) return `${m[1]} ${m[2] || ''}`.trim();
+  return page.name || page.pageNo;
+}
+
+function header(active = '') {
+  const links = [
+    { href: url(''), label: '首页', key: 'home' },
+    ...entries.map((e) => ({ href: url(`paper/${e.id}/`), label: e.name, key: e.id })),
+    { href: url('about/'), label: '关于', key: 'about' },
+  ];
+  return `<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="${url('')}" aria-label="${esc(SITE_NAME)} 首页">
+      <span class="brand-name">${esc(SITE_NAME)}</span>
+      <span class="brand-sub">DailyPaper · ${esc(SITE_TAGLINE)}</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      ${links.map((l) => `<a href="${l.href}"${l.key === active ? ' class="active" aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
+      <button class="icon-btn" id="themeBtn" type="button" title="切换深浅色" aria-label="切换深浅色">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>`;
+}
+
+function footer() {
+  const paperLinks = entries.map((e) => {
+    const p = paperMeta.get(e.id) || {};
+    return `<a href="${esc(p.homepage || '#')}" target="_blank" rel="noopener">${esc(e.name)}官网</a>`;
+  }).join('');
+  return `<footer class="site-footer">
+  <div class="wrap">
+    <p class="foot-brand">${esc(SITE_NAME)} · DailyPaper</p>
+    <p>本站内容实时同步自各报官方电子版，版权归原报社所有，仅作个人阅读与索引，保留原文链接；仅保留最新一期，不存储 PDF。如权利人认为不妥，请通过 GitHub Issues 联系下架。</p>
+    <p class="foot-links">${paperLinks}<a href="${url('about/')}">关于与来源声明</a><a href="${url('feed.xml')}">RSS 订阅</a><a href="${esc(site.repo ? `https://github.com/${site.repo}/issues` : '#')}" target="_blank" rel="noopener">反馈</a></p>
+    <p>构建时间：${esc(fmtDateTime(BUILD_TIME.toISOString()))}（北京时间） · 数据仅保留最新一期</p>
+  </div>
+</footer>`;
+}
+
+function lightbox() {
+  return `<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="版面图预览" aria-hidden="true">
+  <div class="lightbox-bar">
+    <button type="button" data-lb="out" aria-label="缩小">−</button>
+    <button type="button" data-lb="reset" aria-label="还原">1:1</button>
+    <button type="button" data-lb="in" aria-label="放大">＋</button>
+    <button type="button" data-lb="close" aria-label="关闭">×</button>
+  </div>
+  <img src="" alt="">
+  <div class="lightbox-cap"></div>
+</div>`;
+}
+
+function layout({ title, description, keywords, canonical, ogImage = '', ogType = 'website', jsonLd = [], bodyClass = '', active = '', body = '' }) {
+  const ld = jsonLd.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
+  const ogImg = ogImage
+    ? `<meta property="og:image" content="${esc(ogImage)}">\n<meta property="og:image:alt" content="${esc(title)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${esc(ogImage)}">`
+    : '<meta name="twitter:card" content="summary">';
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="keywords" content="${esc(keywords)}">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="${esc(SITE_NAME)}">
+<meta name="theme-color" content="#b3261e">
+<link rel="canonical" href="${esc(canonical)}">
+<link rel="icon" href="${url('assets/icon.svg')}" type="image/svg+xml">
+<link rel="manifest" href="${url('manifest.webmanifest')}">
+<link rel="alternate" type="application/rss+xml" title="${esc(SITE_NAME)} · 最新文章" href="${url('feed.xml')}">
+<meta property="og:site_name" content="${esc(SITE_NAME)} DailyPaper">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:type" content="${ogType}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${esc(canonical)}">
+${ogImg}
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<link rel="stylesheet" href="${url('assets/styles.css')}?v=${BUILD_ID}">
+${ld}
+<script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};</script>
+</head>
+<body class="${bodyClass}">
+${header(active)}
+<main id="main">
+${body}
+</main>
+${footer()}
+${lightbox()}
+<button class="to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
+<script src="${url('assets/app.js')}?v=${BUILD_ID}" defer></script>
+</body>
+</html>
+`;
+}
+
+// ============ 首页 ============
+function renderHome() {
+  const today = todayCST();
+  const names = entries.map((e) => e.name);
+  const title = `${SITE_NAME} DailyPaper · 今日报纸在线看｜${names.map((n) => `${n}电子版`).join('、')}每日同步`;
+  const description = `${SITE_NAME} DailyPaper 每日自动同步${names.join('、')}官方电子版：提供当日高清版面图、全部文章在线阅读与官方PDF直达。仅保留最新一期，不存储PDF，无广告，移动端友好。`;
+  const keywords = [
+    ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`),
+    '今日报纸', '在线看报纸', '电子报', '数字报', '电子报大全', '报纸电子版', '今日版面', '河南报纸', '郑州报纸', '在线读报', SITE_NAME, 'DailyPaper',
+  ].join(',');
+
+  const cards = entries.map((e) => {
+    const p = paperMeta.get(e.id) || {};
+    const issue = issueById.get(e.id) || null;
+    const st = STATUS[e.status] || STATUS.pending;
+    const paperUrl = url(`paper/${e.id}/`);
+    const cover = e.cover ? `${url(e.cover)}?v=${BUILD_ID}` : '';
+    const headlines = (issue?.articles || []).slice(0, 5).map((a) => `<li><a href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}</a></li>`).join('');
+    const msg = e.status === 'ok' ? '' : `<div class="card-msg ${st.cls}">${esc(e.message || st.label)}</div>`;
+    const metaDate = issue ? `${cnDate(issue.date)} ${issue.weekday || ''}` : '暂无数据';
+    return `<article class="card" style="--accent:${esc(p.accent || '#b3261e')}">
+  <a class="card-cover" href="${paperUrl}" aria-label="阅读${esc(e.name)}本期">
+    ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue?.date || '')} ${esc(issue?.pages?.[0]?.name || '头版')} 版面封面" width="480" height="694" loading="lazy" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
+    <span class="card-badge ${st.cls}">${esc(st.label)}</span>
+  </a>
+  <div class="card-body">
+    <div class="card-title-row">
+      <h2 class="card-title"><a href="${paperUrl}">${esc(e.name)}</a></h2>
+      <span class="card-region">${esc(e.region || '')}</span>
+    </div>
+    <div class="card-meta">
+      <span>${esc(metaDate)}</span>
+      <span>共 ${issue?.pageCount ?? 0} 版</span>
+      <span>${issue?.articleCount ?? 0} 篇文章</span>
+      ${e.syncedAt ? `<span>同步于 ${esc(fmtHM(e.syncedAt))}</span>` : ''}
+    </div>
+    ${msg}
+    ${headlines ? `<ul class="card-headlines" aria-label="本期要闻">${headlines}</ul>` : ''}
+    <div class="card-actions">
+      <a class="btn btn-primary" href="${paperUrl}">阅读本期</a>
+      ${e.sourceIssue ? `<a class="btn btn-ghost" href="${esc(e.sourceIssue)}" target="_blank" rel="noopener">官方原版</a>` : ''}
+    </div>
+  </div>
+</article>`;
+  }).join('\n');
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: `${SITE_NAME} DailyPaper`,
+      alternateName: '今报 · 每日数字报',
+      url: abs(''),
+      description,
+      inLanguage: 'zh-CN',
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: '今日报纸',
+      itemListElement: entries.map((e, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: `${e.name}电子版 ${issueById.get(e.id)?.date ? cnDate(issueById.get(e.id).date) : ''}`.trim(),
+        url: abs(`paper/${e.id}/`),
+      })),
+    },
+  ];
+
+  const body = `<div class="wrap">
+  <section class="hero">
+    <span class="hero-date">${esc(cnDate(today))} ${esc(new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' }).format(BUILD_TIME))}</span>
+    <h1>今日报纸，在线看</h1>
+    <p>每日自动同步 ${names.map((n) => `<strong>${esc(n)}</strong>`).join('、')} 官方电子版：高清版面、全部文章、官方 PDF 直达。</p>
+    <p class="hero-note">每天北京时间 06:00–12:00 多次同步 · 仅保留最新一期 · 不存储 PDF · 与官方内容一致</p>
+  </section>
+  <section class="cards" aria-label="报纸列表">
+${cards}
+  </section>
+</div>`;
+
+  return layout({
+    title, description, keywords, canonical: abs(''), ogImage: entries[0]?.cover ? abs(entries[0].cover) : '', active: 'home', body, jsonLd,
+  });
+}
+
+// ============ 报纸阅读页 ============
+function renderPaper(e) {
+  const p = paperMeta.get(e.id) || {};
+  const issue = issueById.get(e.id);
+  const accent = p.accent || '#b3261e';
+  const paperUrl = abs(`paper/${e.id}/`);
+
+  if (!issue) {
+    const title = `${e.name}电子版_今日数字报在线阅读｜${SITE_NAME}`;
+    const body = `<div class="wrap"><nav class="crumbs"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
+    <div class="paper-masthead" style="--accent:${esc(accent)}"><h1>${esc(e.name)}</h1></div>
+    <p class="notice">尚未同步到${esc(e.name)}的内容，请稍后再来。</p></div>`;
+    return layout({ title, description: `${e.name}电子版尚未同步。`, keywords: `${e.name}电子版,${e.name}数字报,在线看报纸`, canonical: paperUrl, active: e.id, body, jsonLd: [] });
+  }
+
+  const st = STATUS[e.status] || STATUS.pending;
+  const pageNames = issue.pages.map((pg) => pg.name);
+  const title = `${e.name}电子版_${cnDate(issue.date)}今日数字报在线阅读（${issue.pageCount}版）｜${SITE_NAME}`;
+  const description = `${e.name}${cnDate(issue.date)}（${issue.weekday}）电子版，共${issue.pageCount}版：${pageNames.slice(0, 8).join('、')}。在线阅读当日全部${issue.articleCount}篇文章、高清版面图与官方PDF。`;
+  const keywords = [
+    `${e.name}电子版`, `${e.name}数字报`, `${e.name}今日版面`, `${e.name}在线阅读`, `${e.name}电子报`,
+    `${e.name}${cnDate(issue.date)}`, `${p.shortName || ''}电子版`, '今日报纸', '在线看报纸', '电子报', '数字报',
+    `${p.region || ''}报纸`, ...pageNames,
+  ].filter(Boolean).join(',');
+  const ogImage = e.cover ? abs(e.cover) : '';
+
+  const tabs = issue.pages.map((pg, i) => `<a class="page-tab${i === 0 ? ' active' : ''}" href="#page-${esc(pg.pageNo)}">${esc(pageLabel(pg))}</a>`).join('');
+
+  const sections = issue.pages.map((pg) => {
+    const arts = (pg.articleIds || []).map((id) => issue.articles.find((a) => a.id === id)).filter(Boolean);
+    const list = arts.map((a) => {
+      const sum = a.summary || a.headline || truncate(a.contentText, 90);
+      return `<li>
+  <a class="al-title" href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}${a.wordCount ? `<span class="al-meta">约${a.wordCount}字</span>` : ''}</a>
+  ${sum ? `<p class="al-summary">${esc(sum)}</p>` : ''}
+</li>`;
+    }).join('');
+    const imgUrl = pg.image ? `${url(`data/latest/${e.id}/${pg.image}`)}?v=${BUILD_ID}` : '';
+    const fig = imgUrl
+      ? `<figure class="page-figure">
+  <a class="lightbox-link" href="${imgUrl}" data-full="${imgUrl}" data-caption="${esc(e.name)} ${esc(issue.date)} ${esc(pg.name)}">
+    <img src="${imgUrl}" alt="${esc(e.name)} ${esc(issue.date)} ${esc(pg.name)} 版面图" width="${pg.imageWidth || 1400}" height="${pg.imageHeight || 2025}" loading="${pg.pageNo === issue.pages[0].pageNo ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${pg.pageNo === issue.pages[0].pageNo ? 'high' : 'auto'}">
+  </a>
+  <figcaption>点击版面图可放大 · 支持滚轮缩放与拖动</figcaption>
+</figure>`
+      : `<div class="page-noimg">本版暂无版面图，请查看官方 PDF 原版。</div>`;
+    return `<section class="page-section" id="page-${esc(pg.pageNo)}" aria-label="${esc(pg.name)}">
+  <div class="page-head">
+    <h2>${esc(pg.name)}</h2>
+    ${pg.pdfUrl ? `<a class="pdf-link" href="${esc(pg.pdfUrl)}" target="_blank" rel="noopener">官方 PDF</a>` : ''}
+  </div>
+  <div class="page-body">
+    ${fig}
+    <div class="page-articles">
+      <h3>本版文章（${arts.length}）</h3>
+      <ul class="article-list">${list || '<li>本版暂无文章数据，请查看版面图或官方 PDF。</li>'}</ul>
+    </div>
+  </div>
+</section>`;
+  }).join('\n');
+
+  const notice = e.status === 'ok' ? '' : `<p class="notice${e.status === 'error' ? ' err' : ''}">${esc(e.message || st.label)}</p>`;
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: `${e.name}电子版 ${cnDate(issue.date)}`,
+      url: paperUrl,
+      description,
+      inLanguage: 'zh-CN',
+      isPartOf: { '@type': 'WebSite', name: `${SITE_NAME} DailyPaper`, url: abs('') },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: issue.articles.length,
+        itemListElement: issue.articles.slice(0, 100).map((a, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: a.title,
+          url: abs(`paper/${e.id}/a/${a.id}.html`),
+        })),
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: abs('') },
+        { '@type': 'ListItem', position: 2, name: `${e.name}电子版`, item: paperUrl },
+      ],
+    },
+  ];
+
+  const body = `<div class="wrap" style="--accent:${esc(accent)}">
+  <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
+  <header class="paper-masthead">
+    <h1>${esc(e.name)}</h1>
+    <div class="paper-sub">
+      <span>${esc(cnDate(issue.date))} ${esc(issue.weekday || '')}</span><span class="dot"></span>
+      <span>共 ${issue.pageCount} 版</span><span class="dot"></span>
+      <span>${issue.articleCount} 篇文章</span><span class="dot"></span>
+      <span class="card-badge ${st.cls}" style="position:static;background:transparent;border:0;padding:0">${esc(st.label)}${e.syncedAt ? ` · ${esc(fmtHM(e.syncedAt))}` : ''}</span>
+    </div>
+    <div class="paper-actions">
+      <a class="btn btn-primary" href="${esc(issue.issueUrl)}" target="_blank" rel="noopener">查看官方原版</a>
+      <a class="btn btn-ghost" href="${esc(p.homepage || issue.sourceHome)}" target="_blank" rel="noopener">${esc(e.name)}官网</a>
+      <a class="btn btn-ghost" href="${url('')}">返回首页</a>
+    </div>
+    ${notice}
+  </header>
+  <nav class="page-tabs" aria-label="版面导航">${tabs}</nav>
+  ${sections}
+</div>`;
+
+  return layout({
+    title, description, keywords, canonical: paperUrl, ogImage, ogType: 'website', jsonLd, active: e.id, body,
+  });
+}
+
+// ============ 文章阅读页 ============
+function navMaps(issue) {
+  const byId = new Map(issue.articles.map((a) => [a.id, a]));
+  const prev = new Map();
+  const next = new Map();
+  for (const pg of issue.pages) {
+    const list = (pg.articleIds || []).map((id) => byId.get(id)).filter(Boolean);
+    list.forEach((a, i) => {
+      if (i > 0) prev.set(a.id, list[i - 1]);
+      if (i < list.length - 1) next.set(a.id, list[i + 1]);
+    });
+  }
+  return { prev, next };
+}
+
+function renderArticle(e, issue, a, prev, next) {
+  const p = paperMeta.get(e.id) || {};
+  const accent = p.accent || '#b3261e';
+  const articleUrl = abs(`paper/${e.id}/a/${a.id}.html`);
+  const paperUrl = url(`paper/${e.id}/`);
+  const pageAnchor = `${paperUrl}#page-${a.pageNo}`;
+  const page = issue.pages.find((pg) => pg.pageNo === a.pageNo);
+  const pageImageAbs = page?.image ? abs(`data/latest/${e.id}/${page.image}`) : '';
+
+  const title = `${a.title}_${e.name}电子版_${cnDate(issue.date)}｜${SITE_NAME}`;
+  const description = truncate(a.summary || a.headline || a.contentText || `${e.name}${cnDate(issue.date)}${a.pageName}文章`, 120);
+  const keywords = [
+    a.title, e.name, `${e.name}电子版`, `${e.name}数字报`, `${e.name}${cnDate(issue.date)}`,
+    a.pageName, p.region || '', '今日报纸', '在线阅读',
+  ].filter(Boolean).join(',');
+  const ogImage = a.images?.[0] || pageImageAbs || (e.cover ? abs(e.cover) : '');
+
+  const inlineImgs = new Set(extractImages(a.contentHtml || ''));
+  const galleryImgs = (a.images || []).filter((u) => !inlineImgs.has(u));
+  const hasText = (a.contentText || '').length > 0;
+
+  const gallery = galleryImgs.length
+    ? `<div class="article-gallery">${galleryImgs.map((u, i) => `<figure><img src="${esc(u)}" alt="${esc(a.title)} 配图 ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>`).join('')}</div>`
+    : '';
+  const content = hasText || inlineImgs.size
+    ? `<div class="article-content">${a.contentHtml || ''}</div>`
+    : '';
+  const imageOnlyNote = !hasText && (galleryImgs.length || inlineImgs.size)
+    ? `<p class="image-only-note">本篇为图片版文章，完整内容请查看上方配图、<a href="${pageAnchor}">版面图</a>或<a href="${esc(a.url)}" target="_blank" rel="noopener">官方原文</a>。</p>`
+    : '';
+
+  const prevHtml = prev
+    ? `<a class="prev" href="${url(`paper/${e.id}/a/${prev.id}.html`)}"><span class="an-label">上一篇</span><span class="an-title">${esc(prev.title)}</span></a>`
+    : '<span></span>';
+  const nextHtml = next
+    ? `<a class="next" href="${url(`paper/${e.id}/a/${next.id}.html`)}"><span class="an-label">下一篇</span><span class="an-title">${esc(next.title)}</span></a>`
+    : '<span></span>';
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: a.title,
+    description,
+    datePublished: a.publishedAt || issue.date,
+    dateModified: issue.fetchedAt,
+    inLanguage: 'zh-CN',
+    articleSection: a.pageName,
+    url: articleUrl,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+    isBasedOn: a.url,
+    sameAs: a.url,
+    author: { '@type': 'Organization', name: p.publisher || e.name },
+    publisher: { '@type': 'Organization', name: e.name, url: p.homepage || issue.sourceHome },
+    isPartOf: { '@type': 'PublicationIssue', name: `${e.name} ${issue.date}`, issueNumber: issue.date, url: abs(`paper/${e.id}/`) },
+  };
+  if (ogImage) articleLd.image = [ogImage];
+
+  const jsonLd = [
+    articleLd,
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: abs('') },
+        { '@type': 'ListItem', position: 2, name: `${e.name}电子版`, item: abs(`paper/${e.id}/`) },
+        { '@type': 'ListItem', position: 3, name: a.pageName, item: `${abs(`paper/${e.id}/`)}#page-${a.pageNo}` },
+        { '@type': 'ListItem', position: 4, name: a.title, item: articleUrl },
+      ],
+    },
+  ];
+
+  const body = `<div class="progress-bar" aria-hidden="true"></div>
+<div class="wrap" style="--accent:${esc(accent)}">
+  <nav class="crumbs" aria-label="面包屑">
+    <a href="${url('')}">首页</a><span class="sep">›</span>
+    <a href="${paperUrl}">${esc(e.name)}</a><span class="sep">›</span>
+    <a href="${pageAnchor}">${esc(a.pageName)}</a>
+  </nav>
+  <article class="article-wrap">
+    <header class="article-header">
+      ${a.headline ? `<p class="article-headline">${esc(a.headline)}</p>` : ''}
+      <h1 class="article-title">${esc(a.title)}</h1>
+      ${a.subtitle ? `<p class="article-subtitle">${esc(a.subtitle)}</p>` : ''}
+      <div class="article-meta">
+        <span>${esc(e.name)} · ${esc(cnDate(issue.date))}</span>
+        <span>${esc(a.pageName)}</span>
+        ${a.author ? `<span>作者：${esc(a.author)}</span>` : ''}
+        ${a.wordCount ? `<span>约 ${a.wordCount} 字</span>` : ''}
+        <span>同步于 ${esc(fmtHM(issue.fetchedAt))}</span>
+      </div>
+      <div class="article-tools">
+        <a class="tool-btn" href="${pageAnchor}">返回本版</a>
+        <a class="tool-btn" href="${esc(a.url)}" target="_blank" rel="noopener">官方原文</a>
+        ${page?.pdfUrl ? `<a class="tool-btn" href="${esc(page.pdfUrl)}" target="_blank" rel="noopener">官方 PDF</a>` : ''}
+        <span class="tool-group" role="group" aria-label="字号调节">
+          <button class="tool-btn" type="button" data-font="dec" aria-label="减小字号">A-</button>
+          <button class="tool-btn" type="button" data-font="reset" aria-label="默认字号">A</button>
+          <button class="tool-btn" type="button" data-font="inc" aria-label="增大字号">A+</button>
+        </span>
+      </div>
+    </header>
+    ${content}
+    ${gallery}
+    ${imageOnlyNote}
+    <footer class="article-footer">
+      <a class="btn btn-primary" href="${pageAnchor}">返回 ${esc(a.pageName)}</a>
+      <a class="btn btn-ghost" href="${esc(a.url)}" target="_blank" rel="noopener">查看官方原文</a>
+      ${page?.pdfUrl ? `<a class="btn btn-ghost" href="${esc(page.pdfUrl)}" target="_blank" rel="noopener">查看本版 PDF</a>` : ''}
+    </footer>
+    <nav class="article-nav" aria-label="上下篇">${prevHtml}${nextHtml}</nav>
+  </article>
+</div>`;
+
+  return layout({
+    title, description, keywords, canonical: articleUrl, ogImage, ogType: 'article', jsonLd, active: e.id, body, bodyClass: 'page-article',
+  });
+}
+
+// ============ 关于页 ============
+function renderAbout() {
+  const title = `关于${SITE_NAME}｜数据来源、同步机制与版权声明｜每日数字报`;
+  const description = `${SITE_NAME} DailyPaper 说明：数据实时同步自各报官方电子版，每日北京时间 06:00–12:00 多次自动更新，仅保留最新一期、不存储 PDF，提供版面图、文章在线阅读与官方原文链接。`;
+  const keywords = `${SITE_NAME},DailyPaper,关于今报,在线看报纸,电子报,数字报,报纸电子版,郑州日报电子版,河南商报电子版,版权声明,数据来源`;
+  const faqs = [
+    ['今报的数据从哪里来？', `所有版面与文章均在每次同步时实时抓取自各报官方电子版（${entries.map((e) => e.name).join('、')}），并校验官方页面日期标记；内容版权归原报社所有，本站不做二次创作。`],
+    ['多久更新一次？', '每天北京时间 06:00、08:00、10:00、12:00 自动同步；当日已同步成功则跳过。官方出刊后最迟在下一个同步窗口内可见。'],
+    ['为什么有时显示的是上一期？', '官方尚未出刊、休刊（如部分报纸周末休刊）或抓取失败时，本站会保留最新一期并明确标注状态，不会用旧内容冒充新刊。'],
+    ['网站存储 PDF 吗？会不会占空间？', '不存储。本站只保存最新一期的文章正文数据与转码后的版面图，PDF 仅保留官方直链；每次同步整体替换，不累积历史。'],
+    ['版面图为什么和官方略有差异？', '郑州日报版面图由官方 PDF 渲染转码为 WebP，河南商报使用官方大图转码为 WebP，便于移动端快速加载；如需原版请点击“官方 PDF”。'],
+    ['如何添加更多报纸？', '本站采用“注册表 + 适配器”结构：方正电子报系报纸只需在 papers.json 增加一段配置；其他系统只需新增一个适配器文件，详见仓库 README 与操作指南。'],
+  ];
+  const faqHtml = faqs.map(([q, a]) => `<div class="qa"><strong>${esc(q)}</strong><span>${esc(a)}</span></div>`).join('');
+  const paperLinks = entries.map((e) => {
+    const p = paperMeta.get(e.id) || {};
+    return `<a href="${url(`paper/${e.id}/`)}"><strong>${esc(e.name)}</strong><span>${esc(p.publisher || '')} · 官方站点 ${esc(p.homepage || '')}</span></a>`;
+  }).join('');
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      name: `关于${SITE_NAME}`,
+      url: abs('about/'),
+      description,
+      inLanguage: 'zh-CN',
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqs.map(([q, a]) => ({
+        '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    },
+  ];
+
+  const body = `<div class="wrap"><div class="prose">
+  <h1>关于${esc(SITE_NAME)}</h1>
+  <p>${esc(SITE_NAME)}（DailyPaper）是一个每日自动同步的电子报阅读站：把各报官方数字报的当日版面与文章整理成干净、快速、移动端友好的阅读页面，并始终保留官方原文与官方 PDF 直达链接。</p>
+  <h2>数据来源</h2>
+  <div class="paper-links">${paperLinks}</div>
+  <h2>同步机制</h2>
+  <ul>
+    <li>每天北京时间 06:00 / 08:00 / 10:00 / 12:00 自动抓取官方当日页面，实时校验日期标记与结构；</li>
+    <li>仅保留最新一期：每次同步整体替换，不累积历史、不存储 PDF（只保存官方 PDF 直链）；</li>
+    <li>官方未出刊 / 休刊 / 抓取失败时保留上一期，并在页面标注“今日尚未发布 / 今日休刊 / 同步失败”；</li>
+    <li>每篇文章均提供“官方原文”链接，每版均提供“官方 PDF”链接，可随时回到官方核对。</li>
+  </ul>
+  <h2>版权声明</h2>
+  <p>本站内容版权归原报社所有，仅作个人阅读与索引，不用于商业用途；如权利人认为不妥，请通过 GitHub Issues 联系，我们将及时下架相关内容。</p>
+  <h2>常见问题</h2>
+  ${faqHtml}
+  <h2>技术说明</h2>
+  <p>本站是纯静态站点：GitHub Actions 每日同步 → 校验 → 生成静态页面 → GitHub Pages 部署；适配器接口与数据契约见仓库内《操作指南》。</p>
+</div></div>`;
+
+  return layout({ title, description, keywords, canonical: abs('about/'), active: 'about', body, jsonLd });
+}
+
+// ============ 404 ============
+function render404() {
+  const body = `<div class="wrap"><div class="prose" style="text-align:center;padding-top:60px">
+  <h1>404 · 页面走丢了</h1>
+  <p>你访问的页面不存在，可能报纸已更新为最新一期，旧文章链接已失效。</p>
+  <p><a class="btn btn-primary" href="${url('')}">回到首页看今日报纸</a></p>
+</div></div>`;
+  return layout({
+    title: `页面不存在｜${SITE_NAME}`, description: '页面不存在', keywords: SITE_NAME, canonical: abs('404.html'), body, jsonLd: [],
+  });
+}
+
+// ============ 写文件 ============
+async function writeFile(rel, content) {
+  const file = path.join(OUT, rel);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, content);
+}
+
+await fs.rm(OUT, { recursive: true, force: true });
+await fs.mkdir(OUT, { recursive: true });
+await fs.cp('site', OUT, { recursive: true });
+await fs.cp('data/latest', path.join(OUT, 'data/latest'), { recursive: true });
+
+// 首页
+await writeFile('index.html', renderHome());
+
+// 每报 + 每篇文章
+const sitemapUrls = [
+  { loc: abs(''), lastmod: entries[0]?.date || todayCST(), priority: '1.0', changefreq: 'daily' },
+  { loc: abs('about/'), lastmod: todayCST(), priority: '0.5', changefreq: 'monthly' },
+];
+const feedItems = [];
+
+for (const e of entries) {
+  const issue = issueById.get(e.id);
+  await writeFile(`paper/${e.id}/index.html`, renderPaper(e));
+  sitemapUrls.push({ loc: abs(`paper/${e.id}/`), lastmod: issue?.date || todayCST(), priority: '0.9', changefreq: 'daily' });
+  if (!issue) continue;
+
+  const { prev, next } = navMaps(issue);
+  for (const a of issue.articles) {
+    await writeFile(`paper/${e.id}/a/${a.id}.html`, renderArticle(e, issue, a, prev.get(a.id) || null, next.get(a.id) || null));
+    sitemapUrls.push({
+      loc: abs(`paper/${e.id}/a/${a.id}.html`),
+      lastmod: issue.date,
+      priority: '0.7',
+      changefreq: 'daily',
+    });
+    feedItems.push({ e, issue, a });
+  }
+}
+
+await writeFile('about/index.html', renderAbout());
+await writeFile('404.html', render404());
+
+// robots.txt
+await writeFile('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('sitemap.xml')}\n`);
+
+// sitemap.xml
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${esc(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join('\n')}
+</urlset>
+`;
+await writeFile('sitemap.xml', sitemap);
+
+// feed.xml（RSS 2.0，取最新文章，最多 60 条）
+const feedLimit = feedItems.slice(0, 60);
+const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>${esc(SITE_NAME)} · 最新文章</title>
+  <link>${esc(abs(''))}</link>
+  <description>${esc(`${SITE_NAME} DailyPaper · ${SITE_TAGLINE}`)}</description>
+  <language>zh-CN</language>
+  <lastBuildDate>${rfc822(entries[0]?.date || todayCST())}</lastBuildDate>
+  <atom:link href="${esc(abs('feed.xml'))}" rel="self" type="application/rss+xml"/>
+${feedLimit.map(({ e, issue, a }) => {
+  const link = abs(`paper/${e.id}/a/${a.id}.html`);
+  const desc = truncate(a.summary || a.headline || a.contentText || a.title, 160);
+  return `  <item>
+    <title>${esc(`${a.title} - ${e.name}${a.pageName ? ` ${a.pageName}` : ''}`)}</title>
+    <link>${esc(link)}</link>
+    <guid isPermaLink="true">${esc(link)}</guid>
+    <pubDate>${rfc822(issue.date)}</pubDate>
+    <category>${esc(e.name)}</category>
+    <description>${esc(desc)}</description>
+  </item>`;
+}).join('\n')}
+</channel>
+</rss>
+`;
+await writeFile('feed.xml', feed);
+
+// manifest
+await writeFile('manifest.webmanifest', `${JSON.stringify({
+  name: `${SITE_NAME} DailyPaper`,
+  short_name: SITE_NAME,
+  description: `${SITE_TAGLINE}`,
+  start_url: url(''),
+  scope: url(''),
+  display: 'standalone',
+  background_color: '#f6f1e7',
+  theme_color: '#b3261e',
+  lang: 'zh-CN',
+  icons: [{ src: url('assets/icon.svg'), sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+}, null, 2)}\n`);
+
+console.log(`dist 构建完成：${entries.map((e) => `${e.id}(${issueById.get(e.id)?.pages?.length || 0}版/${issueById.get(e.id)?.articles?.length || 0}篇)`).join(' | ')} | 文章页 ${feedItems.length} 个 | sitemap ${sitemapUrls.length} 条 | buildId ${BUILD_ID}`);

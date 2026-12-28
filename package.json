@@ -1,0 +1,26 @@
+{
+  "name": "daily-paper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "今报 DailyPaper · 每日数字报 · 与官方同步",
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "validate": "node scripts/validate.js",
+    "build": "node scripts/build.js",
+    "test": "node --test",
+    "serve": "node scripts/serve.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "cheerio": "^1.2.0",
+    "p-limit": "^7.3.3",
+    "pdfjs-dist": "^6.5.438",
+    "sanitize-html": "^2.19.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  }
+}
