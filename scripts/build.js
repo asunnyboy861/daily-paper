@@ -5,7 +5,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { todayCST, cnDate, buildId as makeBuildId } from './lib/date.js';
+import { todayCST, cnDate, buildId as makeBuildId, addDays, weekdayNum } from './lib/date.js';
 import { escapeHtml as esc, truncate, extractImages } from './lib/text.js';
 
 const OUT = 'dist';
@@ -201,7 +201,7 @@ function renderHome() {
     ${headlines ? `<ul class="card-headlines" aria-label="本期要闻">${headlines}</ul>` : ''}
     <div class="card-actions">
       <a class="btn btn-primary" href="${paperUrl}">阅读本期</a>
-      ${e.sourceIssue ? `<a class="btn btn-ghost" href="${esc(e.sourceIssue)}" target="_blank" rel="noopener">官方原版</a>` : ''}
+      ${p.direct ? `<a class="btn btn-ghost" href="${url(`live/${e.id}/`)}">官方直连</a>` : (e.sourceIssue ? `<a class="btn btn-ghost" href="${esc(e.sourceIssue)}" target="_blank" rel="noopener">官方原版</a>` : '')}
     </div>
   </div>
 </article>`;
@@ -256,9 +256,10 @@ function renderPaper(e) {
 
   if (!issue) {
     const title = `${e.name}电子版_今日数字报在线阅读｜${SITE_NAME}`;
+    const liveBtn = p.direct ? `<p><a class="btn btn-primary" href="${url(`live/${e.id}/`)}">打开官方原版直连（实时）</a></p>` : '';
     const body = `<div class="wrap"><nav class="crumbs"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
     <div class="paper-masthead" style="--accent:${esc(accent)}"><h1>${esc(e.name)}</h1></div>
-    <p class="notice">尚未同步到${esc(e.name)}的内容，请稍后再来。</p></div>`;
+    <p class="notice">尚未同步到${esc(e.name)}的内容，请稍后再来。${liveBtn}</p></div>`;
     return layout({ title, description: `${e.name}电子版尚未同步。`, keywords: `${e.name}电子版,${e.name}数字报,在线看报纸`, canonical: paperUrl, active: e.id, body, jsonLd: [] });
   }
 
@@ -352,6 +353,7 @@ function renderPaper(e) {
     </div>
     <div class="paper-actions">
       <a class="btn btn-primary" href="${esc(issue.issueUrl)}" target="_blank" rel="noopener">查看官方原版</a>
+      ${p.direct ? `<a class="btn btn-ghost" href="${url(`live/${e.id}/`)}">官方原版直连（实时）</a>` : ''}
       <a class="btn btn-ghost" href="${esc(p.homepage || issue.sourceHome)}" target="_blank" rel="noopener">${esc(e.name)}官网</a>
       <a class="btn btn-ghost" href="${url('')}">返回首页</a>
     </div>
@@ -499,6 +501,109 @@ function renderArticle(e, issue, a, prev, next) {
   });
 }
 
+// ============ 官方原版直连页（不依赖服务器抓取，纯官方 URL 直链/嵌入，随构建日期自动更新） ============
+const pad2 = (s) => String(s).padStart(2, '0');
+
+function fillDirect(tpl, date, page) {
+  const [Y, M, D] = date.split('-');
+  return String(tpl || '')
+    .replaceAll('{YYYY}', Y).replaceAll('{MM}', M).replaceAll('{DD}', D)
+    .replaceAll('{YYYYMMDD}', `${Y}${M}${D}`)
+    .replaceAll('{YYYY-MM-DD}', `${Y}-${M}-${D}`)
+    .replaceAll('{YYYY}-{MM}', `${Y}-${M}`)
+    .replaceAll('{PAGE}', page || '');
+}
+
+/** 直连页使用的目标日期：按 dateOffsets 取首个出版日；若今天非出版日则回退到最近出版日 */
+function directDate(paper, today) {
+  const offsets = Array.isArray(paper.config?.dateOffsets) ? paper.config.dateOffsets : [0];
+  for (const o of offsets) {
+    const d = addDays(today, o);
+    if (paper.publishDays.includes(weekdayNum(d))) return d;
+  }
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, -i);
+    if (paper.publishDays.includes(weekdayNum(d))) return d;
+  }
+  return today;
+}
+
+function renderLive(e) {
+  const p = paperMeta.get(e.id) || {};
+  const d = p.direct;
+  if (!d) return null;
+  const accent = p.accent || '#b3261e';
+  const date = directDate(p, todayCST());
+  const dateStr = cnDate(date);
+  const entryUrl = fillDirect(d.entry, date, '');
+  const paperUrl = url(`paper/${e.id}/`);
+  const liveUrl = abs(`live/${e.id}/`);
+  const title = `${e.name}电子版_${dateStr}_官方原版直连（今日数字报）｜${SITE_NAME}`;
+  const description = `${e.name}${dateStr}官方电子版原版直连：直接嵌入/打开官方数字报当日版面，与官方实时同步，无需等待服务器抓取。`;
+  const keywords = `${e.name}电子版,${e.name}数字报,${e.name}今日版面,${e.name}官方原版,${e.name}${dateStr},今日报纸,在线看报纸,电子报,数字报`;
+
+  const frame = d.mode === 'iframe'
+    ? `<div class="live-frame-wrap"><iframe class="live-frame" src="${esc(entryUrl)}" title="${esc(e.name)}官方数字报 ${esc(date)}" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
+  <p class="live-tip">上方直接嵌入官方电子版原版页面（内容与官方实时同步）；若显示空白或加载慢，请<a href="${esc(entryUrl)}" target="_blank" rel="noopener">在新窗口打开官方原版</a>。</p>`
+    : `<p class="live-tip">${esc(e.name)}官方站点设置了禁止嵌入（X-Frame-Options: SAMEORIGIN），请点击下方按钮在新窗口打开官方原版版面。</p>
+  <p><a class="btn btn-primary" href="${esc(entryUrl)}" target="_blank" rel="noopener">打开${esc(e.name)}官方原版（${esc(dateStr)}）</a></p>`;
+
+  const rows = (d.pages || []).map((pg) => {
+    const btns = [];
+    if (d.nodePattern) {
+      const nodeUrl = new URL(fillDirect(d.nodePattern, date, pg), entryUrl).href;
+      btns.push(`<a class="btn btn-ghost btn-sm" href="${esc(nodeUrl)}" target="_blank" rel="noopener">第${esc(pg)}版</a>`);
+    }
+    if (d.pageImage) btns.push(`<a class="btn btn-ghost btn-sm" href="${esc(fillDirect(d.pageImage, date, pg))}" target="_blank" rel="noopener">${esc(pg)}版 大图</a>`);
+    if (d.pdf) btns.push(`<a class="btn btn-ghost btn-sm" href="${esc(fillDirect(d.pdf, date, pg))}" target="_blank" rel="noopener">${esc(pg)}版 PDF</a>`);
+    return `<div class="live-page-row"><span class="live-page-name">${esc(pg)}版</span><span class="live-page-btns">${btns.join('')}</span></div>`;
+  }).join('');
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org', '@type': 'WebPage',
+      name: `${e.name}官方原版直连 ${dateStr}`, url: liveUrl, description, inLanguage: 'zh-CN',
+      isPartOf: { '@type': 'WebSite', name: `${SITE_NAME} DailyPaper`, url: abs('') },
+    },
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: abs('') },
+        { '@type': 'ListItem', position: 2, name: `${e.name}电子版`, item: abs(`paper/${e.id}/`) },
+        { '@type': 'ListItem', position: 3, name: '官方原版直连', item: liveUrl },
+      ],
+    },
+  ];
+
+  const body = `<div class="wrap" style="--accent:${esc(accent)}">
+  <nav class="crumbs" aria-label="面包屑">
+    <a href="${url('')}">首页</a><span class="sep">›</span>
+    <a href="${paperUrl}">${esc(e.name)}</a><span class="sep">›</span>
+    <span>官方原版直连</span>
+  </nav>
+  <header class="paper-masthead">
+    <h1>${esc(e.name)} · 官方原版直连</h1>
+    <div class="paper-sub">
+      <span>官方版面日期：${esc(dateStr)}</span><span class="dot"></span>
+      <span>实时直连官方站点，不依赖服务器抓取</span>
+    </div>
+    <div class="paper-actions">
+      <a class="btn btn-primary" href="${esc(entryUrl)}" target="_blank" rel="noopener">打开官方原版</a>
+      <a class="btn btn-ghost" href="${paperUrl}">本站整理版（文字阅读）</a>
+      <a class="btn btn-ghost" href="${url('')}">返回首页</a>
+    </div>
+  </header>
+  ${frame}
+  <section class="live-pages" aria-label="各版直连">
+    <h2 class="live-h2">各版直连（官方大图 / 官方 PDF / 官方版面页）</h2>
+    <div class="live-grid">${rows || '<p class="live-tip">本页仅提供官方原版入口。</p>'}</div>
+    <p class="live-tip">说明：直连链接按日期规则自动生成，随本页每日构建自动更新；链接指向官方站点，若官方尚未出版对应日期会显示 404。</p>
+  </section>
+</div>`;
+
+  return layout({ title, description, keywords, canonical: liveUrl, ogImage: '', active: e.id, body, jsonLd });
+}
+
 // ============ 关于页 ============
 function renderAbout() {
   const title = `关于${SITE_NAME}｜数据来源、同步机制与版权声明｜每日数字报`;
@@ -597,6 +702,11 @@ for (const e of entries) {
   const issue = issueById.get(e.id);
   await writeFile(`paper/${e.id}/index.html`, renderPaper(e));
   sitemapUrls.push({ loc: abs(`paper/${e.id}/`), lastmod: issue?.date || todayCST(), priority: '0.9', changefreq: 'daily' });
+  const liveHtml = renderLive(e);
+  if (liveHtml) {
+    await writeFile(`live/${e.id}/index.html`, liveHtml);
+    sitemapUrls.push({ loc: abs(`live/${e.id}/`), lastmod: todayCST(), priority: '0.8', changefreq: 'daily' });
+  }
   if (!issue) continue;
 
   const { prev, next } = navMaps(issue);

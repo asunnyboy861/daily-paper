@@ -13,6 +13,7 @@
 - **每日自动同步**：GitHub Actions 每天北京时间 06:00 / 08:00 / 10:00 / 12:00 抓取官方当日页面，校验日期标记与结构后原子替换。
 - **只存最新、不累积 PDF**：不存储 PDF（只保留官方 PDF 直链）；每次同步整体替换 `data/latest/<id>/`；`data` 分支用孤儿单提交 force-push，历史恒为 1 个 commit。
 - **与官方一致**：内容 100% 实时取自官方；每篇文章有“官方原文”、每版有“官方 PDF”；官方未出刊/休刊/抓取失败时保留上一期并明确标注状态。
+- **官方原版直连（不依赖本机）**：`/live/<id>/` 页按日期规则构造官方入口、嵌入官方版面（iframe，河南商报/大河报/郑州日报/人民日报/经济日报可用）、列出各版官方大图与官方 PDF 直链；国际商报官方禁止嵌入（SAMEORIGIN），提供各版官方链接。构建在云端每天定时执行，直连页日期自动保持最新。
 - **可扩展**：`papers.json` 注册表 + 适配器端口；方正电子报系报纸只改 JSON，异构站点只加一个 adapter 文件。
 - **SEO 友好**：构建期预渲染全部页面（首页/报纸页/文章页/关于/404），含 title/description/keywords、canonical、Open Graph、JSON-LD（WebSite / CollectionPage / NewsArticle / BreadcrumbList / FAQPage）、`sitemap.xml`、`robots.txt`、RSS `feed.xml`、`manifest.webmanifest`。
 - **阅读体验**：版面图灯箱缩放/拖动、正文字号调节、深浅色主题、阅读进度条、移动端适配。
@@ -63,19 +64,13 @@ npm run publish                                    # 国内网络：同步两报
 | `newpaper.dahe.cn/hnsb`、`/dhb`（河南商报、大河报） | 403（WAF 拦截海外 IP；换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取 |
 | `epa.comnews.cn`（国际商报） | 418（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 |
 
-因此同步分两条路径：
+**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 3 家站点（hnsb / dhb 403、gjsb 418）。** 因此采用「云端抓取 + 官方原版直连」双轨，**不依赖任何本机常开**：
 
-1. **GitHub Actions（每天 06:00/08:00/10:00/12:00 北京时间）**：恢复 `data` 分支最新一期 → 云端补抓郑州日报（`CLOUD_MODE=true`，只抓 `cloudFetch: true` 的报纸）→ 校验 → 孤儿单提交推送 `data` 分支 → 构建 → 部署 Pages。河南商报沿用 `data` 分支最新一期，并按当天重算状态（未更新则显示“今日尚未更新”）。
-2. **国内本机（Windows 计划任务 `DailyPaperSync`，每 2 小时）**：运行 `scripts/publish-task.cmd` → `scripts/publish.js` 抓取两报（含河南商报）→ 校验 → 数据有变化时推送 `data` 分支并 `gh workflow run sync.yml` 立即部署。
+1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：抓取 `cloudFetch: true` 的报纸（人民日报、经济日报、郑州日报），校验、推送 `data` 分支、构建、部署 Pages。共 234 个文章页。
+2. **官方原版直连页 `/live/<id>/`（全部 6 报，纯官方 URL 构造，无需服务器抓取源站）**：每次构建按当天日期自动生成官方入口、版面嵌入（iframe）、各版官方大图/PDF 直链。对海外被拦截的河南商报、大河报、国际商报，即使 `data` 分支没有当日文字数据，也能通过直连页实时看到官方当日版面（官方页面/官方大图/官方 PDF 由浏览器直接访问官方站点）。构建本身每天在云端定时执行，因此直连页日期每天自动更新，**不需要本机开机**。
+3. **本机 `npm run publish`（可选增强，非必需）**：国内网络下抓取全部 6 报的正文与版面图，推送 `data` 分支并触发部署，使被拦截的 3 报也有本站文字阅读版；不运行也不影响站点每日更新（自动降级为官方直连页）。
 
-> 本机需保持开机联网才能更新河南商报；本机关机期间站点保留上一期并如实标注“今日尚未更新”，不会伪造新刊。Actions 端仍可独立更新郑州日报。
-
-计划任务注册 / 删除（管理员或当前用户均可）：
-
-```bat
-schtasks /Create /F /SC HOURLY /MO 2 /TN "DailyPaperSync" /TR "\"<项目绝对路径>\scripts\publish-task.cmd\""
-schtasks /Delete /TN "DailyPaperSync" /F
-```
+> 若希望被拦截的 3 报也实现「纯云端」抓取，唯一路径是部署在中国大陆/香港的服务器或云函数（如阿里云函数计算、腾讯云 SCF，需少量费用）；Supabase 免费版为海外出口且 7 天无活动暂停，不适合承担抓取。
 
 ## 新增一份报纸
 
