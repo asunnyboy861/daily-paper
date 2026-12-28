@@ -67,12 +67,35 @@ if (run(process.execPath, ['scripts/validate.js']) !== 0) {
   process.exit(1);
 }
 
-// 3) 数据是否有变化
+// 3) 与远端 data 分支比较（文件名 + 大小）：一致则跳过推送与部署
 const after = snapshot();
-if (hashSnap(before) === hashSnap(after)) {
-  log('数据无变化，跳过推送与部署');
+function sameAsRemote(local) {
+  try {
+    spawnSync('git', ['fetch', 'origin', 'data', '--depth=1'], { stdio: 'ignore' });
+    const out = spawnSync('git', ['ls-tree', '-r', '-l', 'origin/data'], { encoding: 'utf8' });
+    if (out.status !== 0) return false;
+    const remote = {};
+    for (const line of (out.stdout || '').split('\n')) {
+      const m = line.match(/^\S+\s+\S+\s+(\S+)\s+(\d+)\t(.+)$/);
+      if (m) remote[m[3]] = String(m[2]);
+    }
+    const lk = Object.keys(local).sort();
+    const rk = Object.keys(remote).sort();
+    if (lk.length !== rk.length) return false;
+    for (let i = 0; i < lk.length; i++) {
+      if (lk[i] !== rk[i]) return false;
+      if (local[lk[i]].split(':')[0] !== remote[rk[i]]) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+if (sameAsRemote(after)) {
+  log('远端 data 分支已是最新（数据无变化），跳过推送与部署');
   process.exit(0);
 }
+if (hashSnap(before) === hashSnap(after)) log('本地数据未变化，但远端 data 分支落后，继续推送与部署');
 
 // 4) 用临时 index 生成 data 分支孤儿单提交（不切换分支、不影响 main 工作区）
 const tmpIndex = path.join('.git', 'dp-data-index');

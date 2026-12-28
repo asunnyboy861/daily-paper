@@ -17,7 +17,7 @@
       "homepage": "http://paper.people.com.cn/rmrb/",
       "accent": "#b3261e",
       "enabled": true,
-      "cloudFetch": false,
+      "cloudFetch": true,
       "adapter": "amuc",
       "publishDays": [0, 1, 2, 3, 4, 5, 6],
       "config": {
@@ -141,7 +141,7 @@
       "homepage": "http://paper.ce.cn/",
       "accent": "#b45309",
       "enabled": true,
-      "cloudFetch": false,
+      "cloudFetch": true,
       "adapter": "amuc",
       "publishDays": [0, 1, 2, 3, 4, 5, 6],
       "config": {

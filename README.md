@@ -3,7 +3,9 @@
 > 每日数字报 · 与官方同步 —— 把各报官方电子版整理成干净、快速、移动端友好的在线读报站。
 
 - 线上站点：<https://asunnyboy861.github.io/daily-paper/>
-- 当前接入：郑州日报（`zzrb`）、河南商报（`hnsb`）
+- 当前接入（6 份）：人民日报（`rmrb`）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、经济日报（`jjrb`）、国际商报（`gjsb`）
+  - 方正电子报系：郑州日报、河南商报、大河报（`adapters/founder.js`）
+  - 人民网 amucsite freePaper 系：人民日报、经济日报、国际商报（`adapters/amuc.js`）
 - 架构说明与复刻规范：[TR-20261228在线看报纸操作指南.MD](./TR-20261228在线看报纸操作指南.MD)
 
 ## 特性
@@ -21,7 +23,8 @@
 .
 ├─ .github/workflows/sync.yml   # 定时同步 → 校验 → 推送 data 分支 → 构建 → 部署 Pages
 ├─ adapters/
-│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb 共用）
+│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb / dhb 共用）
+│  ├─ amuc.js                   # amucsite freePaper 通用适配器（rmrb / jjrb / gjsb 共用）
 │  └─ index.js                  # 适配器注册表
 ├─ scripts/
 │  ├─ sync.js                   # 同步主流程（CLI：--paper --date --force --dry-run）
@@ -52,10 +55,13 @@ npm run publish                                    # 国内网络：同步两报
 
 实测 GitHub Actions 海外 Runner（美国 IP）无法直接访问两个源站：
 
-| 源站 | 海外访问实测 | 处理 |
+| 源站 | 海外访问实测（GitHub Runner，美国 IP） | 处理 |
 | --- | --- | --- |
-| `zzrb.zynews.cn` | DNS 返回 `127.0.0.1`（仅国内解析）；强制解析到真实 IP `121.42.235.139` 后 200 | `papers.json` 配 `resolveIp`，Actions 云端可直接抓取（`cloudFetch: true`） |
-| `newpaper.dahe.cn` | 403（WAF 拦截海外 IP，换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取后推送 `data` 分支 |
+| `paper.people.com.cn/rmrb`（人民日报） | 200（版面页与官方大图均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `paper.ce.cn`（经济日报） | 200（版面页与官方大图均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `zzrb.zynews.cn`（郑州日报） | DNS 返回 `127.0.0.1`（仅国内解析）；强制解析到真实 IP `121.42.235.139` 后 200 | `papers.json` 配 `resolveIp`，`cloudFetch: true`，云端可抓取 |
+| `newpaper.dahe.cn/hnsb`、`/dhb`（河南商报、大河报） | 403（WAF 拦截海外 IP；换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取 |
+| `epa.comnews.cn`（国际商报） | 418（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 |
 
 因此同步分两条路径：
 
@@ -73,15 +79,15 @@ schtasks /Delete /TN "DailyPaperSync" /F
 
 ## 新增一份报纸
 
-**方正电子报系（绝大多数）**：在 `papers.json` 的 `papers` 追加一项（参考现有 `zzrb` / `hnsb` 配置），然后：
+**方正电子报系（`zzrb` / `hnsb` / `dhb` 模板）**：在 `papers.json` 的 `papers` 追加一项（参考现有 `hnsb` / `dhb` 配置），然后：
 
 ```bash
 node scripts/sync.js --paper <id> --dry-run
 ```
 
-通过后提交即可，下次同步自动纳入，首页自动出现新卡片。
+**人民网 amucsite freePaper 系（`rmrb` / `jjrb` / `gjsb` 模板，URL 形如 `/pc/layout/{YYYY}{MM}/{DD}/node_01.html`）**：同样只加 JSON，`adapter: "amuc"`；如该报提前出版次日日期，可加 `"dateOffsets": [1, 0]`（先试明天再试今天，如国际商报）。新源站需先用 `--dry-run` 实测：海外 Runner 不可达的保持 `cloudFetch: false`（由本机 `npm run publish` 抓取）。
 
-**异构站点**：新建 `adapters/<cms>.js` 导出 `fetchIssue(paper, date, ctx)`，在 `adapters/index.js` 注册，`papers.json` 中 `adapter: "<cms>"`，并补 `test/fixtures` 契约测试。
+**其他异构站点**：新建 `adapters/<cms>.js` 导出 `fetchIssue(paper, date, ctx)`，在 `adapters/index.js` 注册，`papers.json` 中 `adapter: "<cms>"`，并补 `test/fixtures` 契约测试。
 
 ## 实现说明（与操作指南的差异）
 
@@ -93,6 +99,11 @@ node scripts/sync.js --paper <id> --dry-run
 | 抓取 UA | Bot UA | 标准浏览器 UA | 河南商报对非浏览器 UA 返回 403 |
 | hnsb 标题选择器 | `h1` | `#news_content h1` | 页面头部另有一个 `<h1>首页</h1>` |
 | 空占位文章 | — | 自动跳过 | 官方偶发“无标题/空正文/无图”条目 |
+| 新增适配器 | 仅 Founder | 新增 `adapters/amuc.js`（人民日报/经济日报/国际商报） | 同属 `pc/layout` 模板（`<!--enpcontent-->` 正文、`pic/*.jpg.2` 预览图去 `.2` 得大图） |
+| 日期偏移 | 固定当日 | `config.dateOffsets`（如国际商报 `[1,0]`：提前出版的次日日期优先） | 国际商报会在当天提前上线次日日期版面 |
+| 图片版文章 | — | 正文为空时从文章页 `pic/` 收集配图 | 广告/专题为图片版（无文字） |
+| 版面链接过滤 | 仅 `node_` 前缀 | 仅接受 `第?NN版` 文本的 `node_XX.html` | 排除“下一版/上一版”按钮（其 href 指向 node_02，会顶替真实版面名） |
+| 校验规则 | 正文 ≥ 20 字或配图 | 正文 ≥ 2 字或配图（标题必填） | 兼容“A03版”等转版提示与图片版文章 |
 
 ## 声明
 
