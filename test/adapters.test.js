@@ -201,7 +201,7 @@ describe('FounderAdapter · 南阳日报（nyrb，老版方正模板）', () => 
     assert.equal(p.pageNo, 'A1');
     assert.equal(p.name, 'A1版：时政要闻');
     assert.equal(p.pdfUrl, 'http://epaper.01ny.cn/http_rb/page/1/2026-12/28/A1/20261228A1_pdf.pdf');
-    assert.equal(p.imageSource, null); // PDF 渲染
+    assert.equal(p.imageSource, 'http://epaper.01ny.cn/http_rb/page/1/2026-12/28/A1/20261228A1_brief.jpg'); // 官方 brief 大图（1344×1968）
     assert.match(p.imageFallback, /20261228A1_brief\.jpg$/);
     const a = issue.articles.find((x) => x.id === '1060202');
     assert.ok(a);
