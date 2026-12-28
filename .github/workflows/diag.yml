@@ -4,13 +4,16 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: check connectivity
+      - name: check forced-IP connectivity
         run: |
-          echo "egress: $(curl -s --max-time 10 https://api.ipify.org) $(curl -s --max-time 10 https://ipinfo.io/json | tr -d '\n' | head -c 200)"
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-          for u in "https://zzrb.zynews.cn/html/2026-12/28/node_1.htm" "https://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" "http://zzrb.zynews.cn/html/2026-12/28/node_1.htm" "http://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" "https://www.zynews.cn/" "https://www.dahe.cn/"; do
-            echo "== $u"
-            curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip} time=%{time_total}\n" --max-time 20 -A "$UA" "$u" 2>&1 | tail -2 || true
-          done
-          echo "--- dns"
-          getent hosts zzrb.zynews.cn newpaper.dahe.cn || true
+          echo "== zzrb via real IP 121.42.235.139"
+          curl -sS -o /tmp/z.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve zzrb.zynews.cn:443:121.42.235.139 "https://zzrb.zynews.cn/html/2026-12/28/node_1.htm" 2>&1 | tail -2 || true
+          echo "== zzrb jpg via real IP"
+          curl -sS -o /dev/null -w "http=%{http_code} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve zzrb.zynews.cn:443:121.42.235.139 "https://zzrb.zynews.cn/page/1/2026-12/28/01/2026122801_brief.jpg" 2>&1 | tail -2 || true
+          echo "== hnsb via real IP 42.231.142.224"
+          curl -sS -o /tmp/h.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve newpaper.dahe.cn:443:42.231.142.224 "https://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" 2>&1 | tail -2 || true
+          echo "== hnsb via real IP 58.144.228.89"
+          curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" --max-time 25 -A "$UA" --resolve newpaper.dahe.cn:443:58.144.228.89 "https://newpaper.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" 2>&1 | tail -2 || true
+          echo "--- zzrb body title"; grep -o '<title>[^<]*</title>' /tmp/z.html 2>/dev/null | head -1 || true
+          echo "--- hnsb body title"; grep -o '<title>[^<]*</title>' /tmp/h.html 2>/dev/null | head -1 || true
