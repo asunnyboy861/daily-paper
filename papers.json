@@ -449,7 +449,7 @@
       "homepage": "https://epaper.stdaily.com/",
       "accent": "#0e7490",
       "enabled": true,
-      "cloudFetch": false,
+      "cloudFetch": true,
       "adapter": "stdaily",
       "publishDays": [
         1,
