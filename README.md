@@ -3,9 +3,10 @@
 > 每日数字报 · 与官方同步 —— 把各报官方电子版整理成干净、快速、移动端友好的在线读报站。
 
 - 线上站点：<https://asunnyboy861.github.io/daily-paper/>
-- 当前接入（6 份）：人民日报（`rmrb`）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、经济日报（`jjrb`）、国际商报（`gjsb`）
-  - 方正电子报系：郑州日报、河南商报、大河报（`adapters/founder.js`）
+- 当前接入（8 份）：人民日报（`rmrb`）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、经济日报（`jjrb`）、国际商报（`gjsb`）、南阳日报（`nyrb`）、科技日报（`kjrb`）
+  - 方正电子报系：郑州日报、河南商报、大河报（2023 模板）；南阳日报（老版模板）（`adapters/founder.js`）
   - 人民网 amucsite freePaper 系：人民日报、经济日报、国际商报（`adapters/amuc.js`）
+  - API 型（SPA + JSON 接口）：科技日报（`adapters/stdaily.js`）
 - 架构说明与复刻规范：[TR-20261228在线看报纸操作指南.MD](./TR-20261228在线看报纸操作指南.MD)
 
 ## 特性
@@ -24,8 +25,9 @@
 .
 ├─ .github/workflows/sync.yml   # 定时同步 → 校验 → 推送 data 分支 → 构建 → 部署 Pages
 ├─ adapters/
-│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb / dhb 共用）
+│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb / dhb / nyrb 共用）
 │  ├─ amuc.js                   # amucsite freePaper 通用适配器（rmrb / jjrb / gjsb 共用）
+│  ├─ stdaily.js                # 科技日报 API 适配器（periodTime / editionId / articleId）
 │  └─ index.js                  # 适配器注册表
 ├─ scripts/
 │  ├─ sync.js                   # 同步主流程（CLI：--paper --date --force --dry-run）
@@ -63,10 +65,12 @@ npm run publish                                    # 国内网络：同步两报
 | `zzrb.zynews.cn`（郑州日报） | DNS 返回 `127.0.0.1`（仅国内解析）；强制解析到真实 IP `121.42.235.139` 后 200 | `papers.json` 配 `resolveIp`，`cloudFetch: true`，云端可抓取 |
 | `newpaper.dahe.cn/hnsb`、`/dhb`（河南商报、大河报） | 403（WAF 拦截海外 IP；换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取 |
 | `epa.comnews.cn`（国际商报） | 418（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 |
+| `epaper.stdaily.com`（科技日报，API + `kjrbdy.stdaily.com` 版面图） | 200（接口与图片均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `epaper.01ny.cn/http_rb`（南阳日报） | 403（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 / 官方直连 |
 
 **结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 3 家站点（hnsb / dhb 403、gjsb 418）。** 因此采用「云端抓取 + 官方原版直连」双轨，**不依赖任何本机常开**：
 
-1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：抓取 `cloudFetch: true` 的报纸（人民日报、经济日报、郑州日报），校验、推送 `data` 分支、构建、部署 Pages。共 234 个文章页。
+1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：抓取 `cloudFetch: true` 的报纸（人民日报、经济日报、郑州日报、科技日报），校验、推送 `data` 分支、构建、部署 Pages。共 303 个文章页。
 2. **官方原版直连页 `/live/<id>/`（全部 6 报，纯官方 URL 构造，无需服务器抓取源站）**：每次构建按当天日期自动生成官方入口、版面嵌入（iframe）、各版官方大图/PDF 直链。对海外被拦截的河南商报、大河报、国际商报，即使 `data` 分支没有当日文字数据，也能通过直连页实时看到官方当日版面（官方页面/官方大图/官方 PDF 由浏览器直接访问官方站点）。构建本身每天在云端定时执行，因此直连页日期每天自动更新，**不需要本机开机**。
 3. **本机 `npm run publish`（可选增强，非必需）**：国内网络下抓取全部 6 报的正文与版面图，推送 `data` 分支并触发部署，使被拦截的 3 报也有本站文字阅读版；不运行也不影响站点每日更新（自动降级为官方直连页）。
 
@@ -99,6 +103,9 @@ node scripts/sync.js --paper <id> --dry-run
 | 图片版文章 | — | 正文为空时从文章页 `pic/` 收集配图 | 广告/专题为图片版（无文字） |
 | 版面链接过滤 | 仅 `node_` 前缀 | 仅接受 `第?NN版` 文本的 `node_XX.html` | 排除“下一版/上一版”按钮（其 href 指向 node_02，会顶替真实版面名） |
 | 校验规则 | 正文 ≥ 20 字或配图 | 正文 ≥ 2 字或配图（标题必填） | 兼容“A03版”等转版提示与图片版文章 |
+| 老版方正模板 | — | `founder.js` 支持 `./node_5.htm`、A1 版序号、引题 `founder-introtitle`；版面名只认 `第?NN版` 文本 | 南阳日报 `epaper.01ny.cn/http_rb` |
+| API 型站点 | — | 新增 `adapters/stdaily.js`（POST JSON：`periodTime`→版面+大图、`editionId`→文章列表、`articleId`→正文 HTML） | 科技日报为 Vue SPA，无静态 HTML 可抓 |
+| PDF 匹配 | 按页面内全部 PDF 选本版 | 先由版面名算 `pageNo` 再匹配 `/{pageNo}/…pdf` | 老模板节点页会列出全部版面 PDF |
 
 ## 声明
 
