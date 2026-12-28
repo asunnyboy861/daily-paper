@@ -119,7 +119,8 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
     }
     let st = 'ok';
     let msg = '';
-    if (existing.date !== date) {
+    // 注意：部分报纸会提前出版次日日期（如国际商报 dateOffsets [1,0]），issue.date >= 今天即视为最新，不应标 pending
+    if (existing.date !== date && existing.date < date) {
       if (!paper.publishDays.includes(weekdayNum(date))) {
         st = 'holiday';
         msg = `今日休刊（${weekdayOf(date)}）· 为您展示最新一期 ${existing.date}`;
