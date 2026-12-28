@@ -36,6 +36,7 @@
 │  ├─ serve.js                  # 本地预览服务器
 │  └─ lib/{http,image,text,date,store}.js
 ├─ site/assets/{styles.css,app.js,icon.svg}
+├─ tencent/scf/index.js         # 腾讯云 SCF 国内抓取代理（部署包 dp-cn-fetch.zip）
 ├─ test/{adapters.test.js,fixtures/}   # 离线契约测试（node --test）
 ├─ papers.json                  # 报纸注册表（唯一扩展入口）
 └─ TR-20261228在线看报纸操作指南.MD   # 完整设计与复刻规范
@@ -68,13 +69,18 @@ npm run publish                                    # 国内网络：同步两报
 | `epaper.stdaily.com`（科技日报，API + `kjrbdy.stdaily.com` 版面图） | 200（接口与图片均可直连） | `cloudFetch: true`，云端直接抓取 |
 | `epaper.01ny.cn/http_rb`（南阳日报） | 403（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 / 官方直连 |
 
-**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 3 家站点（hnsb / dhb 403、gjsb 418）。** 因此采用「云端抓取 + 官方原版直连」双轨，**不依赖任何本机常开**：
+**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 4 家站点（hnsb / dhb / nyrb 403、gjsb 418）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**8 报全部云端自动更新，不依赖任何本机**：
 
-1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：抓取 `cloudFetch: true` 的报纸（人民日报、经济日报、郑州日报、科技日报），校验、推送 `data` 分支、构建、部署 Pages。共 303 个文章页。
-2. **官方原版直连页 `/live/<id>/`（全部 6 报，纯官方 URL 构造，无需服务器抓取源站）**：每次构建按当天日期自动生成官方入口、版面嵌入（iframe）、各版官方大图/PDF 直链。对海外被拦截的河南商报、大河报、国际商报，即使 `data` 分支没有当日文字数据，也能通过直连页实时看到官方当日版面（官方页面/官方大图/官方 PDF 由浏览器直接访问官方站点）。构建本身每天在云端定时执行，因此直连页日期每天自动更新，**不需要本机开机**。
-3. **本机 `npm run publish`（可选增强，非必需）**：国内网络下抓取全部 6 报的正文与版面图，推送 `data` 分支并触发部署，使被拦截的 3 报也有本站文字阅读版；不运行也不影响站点每日更新（自动降级为官方直连页）。
-
-> 若希望被拦截的 3 报也实现「纯云端」抓取，唯一路径是部署在中国大陆/香港的服务器或云函数（如阿里云函数计算、腾讯云 SCF，需少量费用）；Supabase 免费版为海外出口且 7 天无活动暂停，不适合承担抓取。
+1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：
+   - `cloudFetch: true`（人民日报、经济日报、郑州日报、科技日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
+   - 其余 4 报（河南商报、大河报、国际商报、南阳日报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
+   - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。共 303 个文章页。
+2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 4 个源站域名）：
+   - 调用方式：`scripts/lib/tencent.js` 用 TC3-HMAC-SHA256 签名调用 SCF `Invoke`，`ClientContext` 传原始 JSON `{url, as}`；函数返回 `{ok, status, contentType, body|bodyBase64}`；
+   - `scripts/lib/http.js` 在 `CN_PROXY=true` 且 host 命中白名单时自动走 SCF，其余照旧直连；
+   - 鉴权：专用子用户 `dp-sync`（仅附加 `QcloudSCFFullAccess` 策略），密钥存 GitHub Secrets `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` / `TENCENT_REGION` / `TENCENT_FUNCTION`；一次性使用的主账号密钥已删除。
+3. **官方原版直连页 `/live/<id>/`（全部 8 报）**：按日期规则构造官方入口、iframe 嵌入官方版面、各版官方大图/PDF 直链，作为实时兜底与官方核对入口。
+4. **本机 `npm run publish`（可选，非必需）**：手动运行可提前抓取并推送，不运行也不影响每日更新。
 
 ## 新增一份报纸
 
@@ -103,7 +109,8 @@ node scripts/sync.js --paper <id> --dry-run
 | 图片版文章 | — | 正文为空时从文章页 `pic/` 收集配图 | 广告/专题为图片版（无文字） |
 | 版面链接过滤 | 仅 `node_` 前缀 | 仅接受 `第?NN版` 文本的 `node_XX.html` | 排除“下一版/上一版”按钮（其 href 指向 node_02，会顶替真实版面名） |
 | 校验规则 | 正文 ≥ 20 字或配图 | 正文 ≥ 2 字或配图（标题必填） | 兼容“A03版”等转版提示与图片版文章 |
-| 老版方正模板 | — | `founder.js` 支持 `./node_5.htm`、A1 版序号、引题 `founder-introtitle`；版面名只认 `第?NN版` 文本 | 南阳日报 `epaper.01ny.cn/http_rb` |
+| 老版方正模板 | — | `founder.js` 支持 `./node_5.htm`、A1 版序号、引题 `founder-introtitle`；版面名只认 `?NN版` 文本；南阳日报版面图用官方 `_brief.jpg`（1344×1968） | 南阳日报 `epaper.01ny.cn/http_rb` |
+| 国内出口代理 | 仅官方直连 | 腾讯云 SCF `dp-cn-fetch` + `scripts/lib/tencent.js`（TC3 签名 Invoke，ClientContext 传原始 JSON）；`http.js` 对白名单 host 自动改走代理 | 海外 IP 被 WAF 拦截的 4 报需要中国大陆出口；SCF 单次返回上限约 6MB，故南阳日报不用 4MB+ PDF 渲染而用官方大图 |
 | API 型站点 | — | 新增 `adapters/stdaily.js`（POST JSON：`periodTime`→版面+大图、`editionId`→文章列表、`articleId`→正文 HTML） | 科技日报为 Vue SPA，无静态 HTML 可抓 |
 | PDF 匹配 | 按页面内全部 PDF 选本版 | 先由版面名算 `pageNo` 再匹配 `/{pageNo}/…pdf` | 老模板节点页会列出全部版面 PDF |
 

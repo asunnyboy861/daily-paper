@@ -413,10 +413,10 @@
           "matchByPageDir": true
         },
         "pageImage": {
-          "mode": "pdf-render",
+          "mode": "official-full",
+          "previewSelector": "img[src*='_brief.jpg']",
           "width": 1400,
-          "quality": 80,
-          "fallbackSelector": "img[src*='_brief.jpg']"
+          "quality": 80
         },
         "storePdf": false,
         "article": {

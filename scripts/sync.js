@@ -34,6 +34,7 @@ const onlyPaper = args.paper || process.env.ONLY_PAPER || '';
 const dryRun = Boolean(args.dryRun);
 const date = args.date || todayCST();
 const cloudMode = process.env.CLOUD_MODE === 'true'; // GitHub Actions 海外 Runner 模式：只抓 cloudFetch=true 的报纸
+const cnProxy = process.env.CN_PROXY === 'true';      // 开启腾讯云 SCF 国内出口代理：被海外拦截的报纸也能云端抓取
 const registry = JSON.parse(await fs.readFile('papers.json', 'utf8'));
 // 注册「域名 → 真实 IP」映射（如 zzrb.zynews.cn 对海外 DNS 返回 127.0.0.1，需强制解析到国内真实 IP）
 registerResolveIp(Object.fromEntries(
@@ -110,7 +111,7 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 
   // 云端模式（GitHub Actions 海外 Runner）：只抓取 cloudFetch=true 的报纸；
   // 其余报纸（如河南商报，海外 IP 被 WAF 403）沿用 data 分支中的最新一期，并按今天重算展示状态
-  if (cloudMode && !paper.cloudFetch) {
+  if (cloudMode && !paper.cloudFetch && !cnProxy) {
     const prev = prevById.get(paper.id);
     if (!existing) {
       indexPapers.push(prev || placeholderEntry(paper));

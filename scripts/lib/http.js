@@ -7,6 +7,14 @@
 import dns from 'node:dns';
 import pLimit from 'p-limit';
 import { Agent, fetch as undiciFetch } from 'undici'; // 使用 undici 自带 fetch，保证与自定义 Agent 版本一致（Node 内置 fetch 与 npm undici 8 的 dispatcher 协议不兼容）
+import { invokeScf } from './tencent.js';
+
+// 国内云函数代理：海外 Runner 无法直连的源站（WAF 按 IP 拦截），在 CN_PROXY=true 时经腾讯云 SCF 国内出口抓取
+const CN_PROXY_HOSTS = new Set(
+  (process.env.CN_PROXY_HOSTS || 'newpaper.dahe.cn,epa.comnews.cn,epaper.01ny.cn,www.dahe.cn')
+    .split(',').map((s) => s.trim()).filter(Boolean),
+);
+const cnProxyEnabled = () => process.env.CN_PROXY === 'true';
 
 export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
@@ -51,6 +59,27 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
   const hostname = new URL(url).hostname;
   const ip = resolveMap.get(hostname);
   const dispatcher = ip ? agentFor(hostname, ip) : undefined;
+
+  // 走腾讯云 SCF 国内出口（仅 GET 请求；POST 型 API 站点本身海外可达，不需要代理）
+  if (cnProxyEnabled() && CN_PROXY_HOSTS.has(hostname) && method === 'GET') {
+    let lastErr;
+    for (let attempt = 0; attempt <= 1; attempt++) {
+      try {
+        const out = await invokeScf({ url, as: as === 'buffer' ? 'base64' : 'text' }, { timeoutMs: Math.max(timeoutMs + 30000, 60000) });
+        if (!out || out.ok === false) throw new Error(`SCF proxy: ${out?.error || 'no response'}`);
+        if (out.status === 404) return null;
+        if (out.status < 200 || out.status >= 300) throw new Error(`SCF proxy HTTP ${out.status} ${url}`);
+        const buffer = out.bodyBase64 ? Buffer.from(out.bodyBase64, 'base64') : Buffer.from(out.body || '', 'utf8');
+        if (as === 'buffer') return { status: out.status, buffer, contentType: out.contentType || '' };
+        return { status: out.status, buffer, text: buffer.toString('utf8').replace(/^\uFEFF/, '') };
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 1) await sleep(1500);
+      }
+    }
+    throw lastErr;
+  }
+
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ctrl = new AbortController();
