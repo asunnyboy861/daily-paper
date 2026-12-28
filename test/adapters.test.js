@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchIssue } from '../adapters/founder.js';
+import { fetchIssue as fetchAmuc } from '../adapters/amuc.js';
 import { normalizePageName, parsePageNo, sanitizeContent, toText, extractImages } from '../scripts/lib/text.js';
 import { validateIssue } from '../scripts/validate.js';
 
@@ -116,6 +117,65 @@ describe('FounderAdapter · 河南商报（hnsb）', () => {
 
   test('休刊日/日期不一致返回 null', async () => {
     const issue = await fetchIssue(paper, '2026-12-27', { http, log: { warn() {} } });
+    assert.equal(issue, null);
+  });
+});
+
+describe('FounderAdapter · 大河报（dhb）', () => {
+  const paper = paperOf('dhb');
+  const http = mockHttp({
+    'node_1.htm': fixture('dhb/node_982.html'),
+    'node_982.htm': fixture('dhb/node_982.html'),
+    'content_': fixture('dhb/content_982_1826145.html'),
+  });
+
+  test('解析出 A01 头版、官方大图、PDF 与标题', async () => {
+    const issue = await fetchIssue(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 1);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, 'A01');
+    assert.equal(p.name, 'A01版：头版');
+    assert.equal(p.pdfUrl, 'https://newpaper.dahe.cn/dhb/resfile/2026-12-28/A01/dhb20261228A01.pdf');
+    assert.equal(p.imageSource, 'https://newpaper.dahe.cn/dhb/resfile/2026-12-28/A01/dhb20261228A01.jpg');
+    const a = issue.articles.find((x) => x.id === '982_1826145');
+    assert.ok(a);
+    assert.equal(a.title, '全国规模以上工业企业利润前11个月增长14.8%');
+    assert.equal(a.publishedAt, '2026-12-28');
+  });
+});
+
+describe('amuc 适配器 · 人民日报（rmrb）', () => {
+  const paper = paperOf('rmrb');
+  const http = mockHttp({
+    'node_01.html': fixture('rmrb/node_01.html'),
+    'content_': fixture('rmrb/content_30200085.html'),
+  });
+
+  test('解析出版面、PDF、官方大图（去 .2）、正文与元数据', async () => {
+    const issue = await fetchAmuc(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.date, '2026-12-28');
+    assert.equal(issue.pages.length, 1);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, '01');
+    assert.equal(p.name, '01版：要闻');
+    assert.equal(p.pdfUrl, 'https://paper.people.com.cn/rmrb/pc/attachement/202612/28/65031812-2804-481d-b30c-732acc094cc8.pdf');
+    assert.equal(p.imageSource, 'https://paper.people.com.cn/rmrb/pc/pic/202612/28/d302f1b2-438c-47f9-9046-3daaffcaaf11.jpg');
+    assert.match(p.imageFallback, /\.jpg\.2$/);
+    assert.ok(p.articleIds.length >= 5);
+
+    const a = issue.articles.find((x) => x.id === '30200085');
+    assert.ok(a);
+    assert.ok(a.title.includes('促进民营经济健康发展'));
+    assert.ok(a.contentText.includes('民营经济是推进中国式现代化的生力军'));
+    assert.equal(a.publishedAt, '2026-12-28');
+    assert.ok(a.author.length > 0);
+    assert.equal(a.pageNo, '01');
+  });
+
+  test('日期不符返回 null', async () => {
+    const issue = await fetchAmuc(paper, '2026-12-27', { http, log: { warn() {} } });
     assert.equal(issue, null);
   });
 });

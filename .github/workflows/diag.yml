@@ -1,0 +1,19 @@
+name: diag
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check new sources from US runner
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+          for u in \
+            "https://paper.people.com.cn/rmrb/pc/layout/202612/28/node_01.html" \
+            "http://paper.ce.cn/pc/layout/202612/28/node_01.html" \
+            "https://epa.comnews.cn/pc/layout/202612/29/node_01.html" \
+            "https://newpaper.dahe.cn/dhb/html/2026-12/28/node_1.htm?v=1" \
+            "https://paper.people.com.cn/rmrb/pc/pic/202612/28/d302f1b2-438c-47f9-9046-3daaffcaaf11.jpg" \
+            "http://paper.ce.cn/pc/pic/202612/28/4d6d0706-7ae6-4bbc-ab36-ab8a7001e789.jpg" ; do
+            printf "%s -> " "$u"
+            curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip} time=%{time_total}\n" --max-time 25 -A "$UA" "$u" 2>&1 | tail -1 || true
+          done

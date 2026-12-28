@@ -37,3 +37,16 @@ export function cnDate(dateStr) {
   const [y, m, d] = dateStr.split('-');
   return `${y}年${Number(m)}月${Number(d)}日`;
 }
+
+/** 日期加减天数：addDays('2026-12-28', 1) → '2026-12-29' */
+export function addDays(dateStr, n) {
+  const d = new Date(`${dateStr}T00:00:00+08:00`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return todayCST(d);
+}
+
+/** ISO 时间戳 → 北京时间日期 YYYY-MM-DD */
+export function cstDateOf(iso) {
+  if (!iso) return '';
+  try { return todayCST(new Date(iso)); } catch { return ''; }
+}

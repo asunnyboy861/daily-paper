@@ -9,13 +9,32 @@
   },
   "papers": [
     {
+      "id": "rmrb",
+      "name": "人民日报",
+      "shortName": "人民日报",
+      "publisher": "人民日报社",
+      "region": "全国",
+      "homepage": "http://paper.people.com.cn/rmrb/",
+      "accent": "#b3261e",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "amuc",
+      "publishDays": [0, 1, 2, 3, 4, 5, 6],
+      "config": {
+        "baseUrl": "https://paper.people.com.cn",
+        "entry": "/rmrb/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": { "width": 1400, "quality": 80 },
+        "storePdf": false
+      }
+    },
+    {
       "id": "zzrb",
       "name": "郑州日报",
       "shortName": "郑报",
       "publisher": "郑州日报社",
       "region": "河南·郑州",
       "homepage": "https://zzrb.zynews.cn/",
-      "accent": "#b3261e",
+      "accent": "#9e2a2b",
       "enabled": true,
       "cloudFetch": true,
       "resolveIp": "121.42.235.139",
@@ -76,6 +95,80 @@
           "contentSelector": "#articleContent",
           "imagesSelector": "#imgTextBox img"
         }
+      }
+    },
+    {
+      "id": "dhb",
+      "name": "大河报",
+      "shortName": "大河",
+      "publisher": "大河报社（大河网）",
+      "region": "河南·郑州",
+      "homepage": "https://newpaper.dahe.cn/dhb/",
+      "accent": "#0f6b5c",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "founder",
+      "publishDays": [1, 2, 3, 4, 5],
+      "config": {
+        "baseUrl": "https://newpaper.dahe.cn",
+        "dateDir": "/dhb/html/{YYYY}-{MM}/{DD}",
+        "entry": "/dhb/html/{YYYY}-{MM}/{DD}/node_1.htm?v=1",
+        "entryMode": "firstPage",
+        "encoding": "utf-8",
+        "pageNavSelector": ".layout-catalogue-list a[href^='node_']",
+        "pageNameFrom": "anchor",
+        "dateMarker": { "type": "input", "selector": "input[name='activeDate']", "attr": "value" },
+        "pdf": { "selector": "a.pdf[href$='.pdf']", "matchByPageDir": false, "itemSelector": ".layout-catalogue-item" },
+        "pageImage": { "mode": "official-full", "previewSelector": "img#Bantu", "replace": ["_s.jpg", ".jpg"], "width": 1600, "quality": 80 },
+        "storePdf": false,
+        "article": {
+          "title": "#news_content h1",
+          "headline": "h3.headline",
+          "subtitle": "h3.subtitle",
+          "summary": "h2.summary",
+          "datesource": "p.datesource",
+          "contentSelector": "#articleContent",
+          "imagesSelector": "#imgTextBox img"
+        }
+      }
+    },
+    {
+      "id": "jjrb",
+      "name": "经济日报",
+      "shortName": "经日",
+      "publisher": "经济日报社",
+      "region": "全国",
+      "homepage": "http://paper.ce.cn/",
+      "accent": "#b45309",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "amuc",
+      "publishDays": [0, 1, 2, 3, 4, 5, 6],
+      "config": {
+        "baseUrl": "http://paper.ce.cn",
+        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": { "width": 1400, "quality": 80 },
+        "storePdf": false
+      }
+    },
+    {
+      "id": "gjsb",
+      "name": "国际商报",
+      "shortName": "国际商报",
+      "publisher": "国际商报社",
+      "region": "全国",
+      "homepage": "https://epa.comnews.cn/",
+      "accent": "#6d28d9",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "amuc",
+      "publishDays": [1, 2, 3, 4, 5],
+      "config": {
+        "baseUrl": "https://epa.comnews.cn",
+        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "dateOffsets": [1, 0],
+        "pageImage": { "width": 1400, "quality": 80 },
+        "storePdf": false
       }
     }
   ]

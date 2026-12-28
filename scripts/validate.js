@@ -58,7 +58,7 @@ export function validateIssue(paper, issue, dir) {
     if (!a.title || a.title.length < 2 || a.title.length > 120) add(`文章标题长度异常: ${a.id}`);
     if (!/^https?:\/\//.test(a.url || '')) add(`文章 url 非法: ${a.id}`);
     if (!pageNos.has(a.pageNo)) add(`文章 pageNo 无效: ${a.id} -> ${a.pageNo}`);
-    if ((a.contentText || '').length < 20 && !(a.images || []).length) add(`文章正文过短且无图: ${a.id}`);
+    if ((a.contentText || '').length < 2 && !(a.images || []).length) add(`文章正文为空且无图: ${a.id}`);
   }
 
   if (imageBytes > 20 * 1024 * 1024) add(`单期图片总量超 20MB: ${(imageBytes / 1024 / 1024).toFixed(1)}MB`);

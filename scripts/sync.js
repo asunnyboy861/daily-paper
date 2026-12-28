@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { adapters } from '../adapters/index.js';
 import { http, registerResolveIp } from './lib/http.js';
-import { todayCST, weekdayOf, weekdayNum, nowHM, buildId } from './lib/date.js';
+import { todayCST, weekdayOf, weekdayNum, nowHM, buildId, addDays, cstDateOf } from './lib/date.js';
 import { processIssue } from './lib/image.js';
 import {
   LATEST, readIssue, readIndex, writeIndex, prepareTmp, commitTmp, discardTmp, exists,
@@ -104,6 +104,9 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 
   const log = (msg) => console.log(`[${paper.id}] ${msg}`);
   const existing = await readIssue(paper.id);
+  // 候选目标日期：默认仅今天；部分报纸（如国际商报，提前出版次日日期）可用 dateOffsets 依次尝试（如 [1,0]）
+  const offsets = Array.isArray(paper.config?.dateOffsets) ? paper.config.dateOffsets : [0];
+  const candidateDates = offsets.map((o) => addDays(date, o));
 
   // 云端模式（GitHub Actions 海外 Runner）：只抓取 cloudFetch=true 的报纸；
   // 其余报纸（如河南商报，海外 IP 被 WAF 403）沿用 data 分支中的最新一期，并按今天重算展示状态
@@ -131,16 +134,20 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
     continue;
   }
 
-  // 幂等：当日已同步成功 → 跳过
-  if (!force && existing?.date === date && existing?.status === 'ok') {
-    log(`skip：${date} 已同步`);
-    indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
-    report.push({ id: paper.id, status: 'skip' });
-    continue;
+  // 幂等：今天已按候选日期同步成功 → 跳过
+  if (!force && existing?.status === 'ok' && candidateDates.includes(existing.date)) {
+    const fetchedToday = cstDateOf(existing.fetchedAt) === date;
+    if (offsets.length === 1 || fetchedToday) {
+      log(`skip：${existing.date} 已同步`);
+      indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
+      report.push({ id: paper.id, status: 'skip' });
+      continue;
+    }
   }
 
-  // 休刊日：不请求源站，保留最新一期
-  if (!force && !paper.publishDays.includes(weekdayNum(date))) {
+  // 休刊日：候选日期都不是出版日 → 不请求源站，保留最新一期
+  const anyPublishDay = candidateDates.some((d) => paper.publishDays.includes(weekdayNum(d)));
+  if (!force && !anyPublishDay) {
     const msg = `今日休刊（${weekdayOf(date)}）· 为您展示最新一期 ${existing?.date || '—'}`;
     log(`holiday：${msg}`);
     indexPapers.push(await indexEntry(paper, existing, 'holiday', msg));
@@ -159,7 +166,12 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 
   try {
     const t0 = Date.now();
-    const issue = await adapter.fetchIssue(paper, date, { http, log: console });
+    let issue = null;
+    let usedDate = date;
+    for (const d of candidateDates) {
+      const r = await adapter.fetchIssue(paper, d, { http, log: console });
+      if (r) { issue = r; usedDate = d; break; }
+    }
 
     if (!issue) {
       const late = nowHM() >= '12:00';
@@ -172,7 +184,7 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
       continue;
     }
 
-    if (issue.date !== date) throw new Error(`日期不一致: issue.date=${issue.date} != ${date}`);
+    if (issue.date !== usedDate) throw new Error(`日期不一致: issue.date=${issue.date} != ${usedDate}`);
 
     if (dryRun) {
       log(`dry-run：${issue.pages.length} 版 / ${issue.articles.length} 篇`);
@@ -192,6 +204,13 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
       const final = finalize(issue);
       const errs = validateIssue(paper, final, tmp);
       if (errs.length) throw new Error(`校验失败: ${errs.join('; ')}`);
+      if (existing?.contentHash === final.contentHash) {
+        await discardTmp(paper.id);
+        log(`skip：内容未变化（${final.date}）`);
+        indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
+        report.push({ id: paper.id, status: 'skip-unchanged' });
+        continue;
+      }
       await fs.writeFile(path.join(tmp, 'issue.json'), `${JSON.stringify(final, null, 2)}\n`);
       await commitTmp(paper.id);
       log(`ok：${final.date} ${final.pages.length} 版 / ${final.articles.length} 篇 / 图片 ${img.images} 张 / 用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
