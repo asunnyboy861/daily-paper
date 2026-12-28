@@ -1,0 +1,41 @@
+name: diag
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: smart-placement worker test + mirror candidates
+        env:
+          PROXY_TOKEN: ${{ secrets.PROXY_TOKEN }}
+          PROXY_URL: ${{ secrets.PROXY_URL }}
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+          H="https%3A%2F%2Fnewpaper.dahe.cn%2Fhnsb%2Fhtml%2F2026-12%2F28%2Fnode_1.htm%3Fv%3D1"
+          D="https%3A%2F%2Fnewpaper.dahe.cn%2Fdhb%2Fhtml%2F2026-12%2F28%2Fnode_1.htm%3Fv%3D1"
+          G="https%3A%2F%2Fepa.comnews.cn%2Fpc%2Flayout%2F202612%2F29%2Fnode_01.html"
+          for i in 1 2 3 4 5 6; do
+            for name in H D G; do
+              eval "u=\$$name"
+              hdr=$(curl -sS -o /dev/null -D - --max-time 30 -H "x-proxy-token: $PROXY_TOKEN" "$PROXY_URL/?url=$u" 2>/dev/null | tr -d '\r')
+              code=$(echo "$hdr" | head -1 | awk '{print $2}')
+              colo=$(echo "$hdr" | grep -i '^x-proxy-colo:' | awk '{print $2}')
+              up=$(echo "$hdr" | grep -i '^x-upstream-status:' | awk '{print $2}')
+              echo "iter=$i $name http=$code colo=$colo upstream=$up"
+            done
+            sleep 12
+          done
+          echo "--- mirror candidates from US"
+          for u in \
+            "https://www.comnews.cn/" \
+            "http://www.comnews.cn/" \
+            "https://www.ibd.com.cn/" \
+            "http://www.ibd.com.cn/" \
+            "https://m.dahe.cn/" \
+            "https://dhb.dahe.cn/" \
+            "https://hnsb.dahe.cn/" \
+            "https://www.zynews.cn/html/2026-12/28/node_1.htm" \
+            "https://www.dahe.cn/hnsb/html/2026-12/28/node_1.htm?v=1" ; do
+            printf "%s -> " "$u"
+            curl -sS -o /dev/null -w "http=%{http_code} ip=%{remote_ip}\n" --max-time 15 -A "$UA" "$u" 2>&1 | tail -1 || true
+          done
