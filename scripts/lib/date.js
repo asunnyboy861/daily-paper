@@ -17,9 +17,10 @@ export function nowHM(now = new Date()) {
   }).format(now);
 }
 
-/** 0=周日 … 6=周六（与 papers.json 的 publishDays 语义一致） */
+/** 0=周日 … 6=周六（与 papers.json 的 publishDays 语义一致）；用 UTC 计算，避免海外 Runner 时区导致星期偏移 */
 export function weekdayNum(dateStr) {
-  return new Date(`${dateStr}T00:00:00+08:00`).getDay();
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
 export function weekdayOf(dateStr) {
