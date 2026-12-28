@@ -81,6 +81,9 @@ jobs:
           git commit -m "data: latest issues $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git push --force origin data-next:data
           git checkout -f main
+          # checkout main 会移除仅存在于 data 分支的 data/ 目录，需重新取回供后续构建使用
+          git fetch origin data --depth=1
+          git checkout FETCH_HEAD -- data
 
       - name: Build site
         run: node scripts/build.js
