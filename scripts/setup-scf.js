@@ -20,7 +20,7 @@ const api = (action, payload, timeoutMs = 60000) => callTencentApi({
 
 // 1) 更新函数代码
 const zip = await fs.readFile('tencent/scf/dp-cn-fetch.zip');
-await api('UpdateFunctionCode', { FunctionName: functionName, Code: zip.toString('base64') });
+await api('UpdateFunctionCode', { FunctionName: functionName, Code: { ZipFile: zip.toString('base64') } });
 console.log('[scf] UpdateFunctionCode ok', zip.length, 'bytes');
 
 // 2) 环境变量（保留已有变量，仅合并）
