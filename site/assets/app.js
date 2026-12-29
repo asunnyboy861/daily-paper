@@ -158,5 +158,15 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') checkFresh();
     });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) checkFresh(); });
+    setInterval(() => { if (document.visibilityState === 'visible') checkFresh(); }, 5 * 60 * 1000);
+  }
+
+  // Service Worker：让每次页面导航都绕过浏览器/CDN 的 10 分钟缓存，直接拿到最新构建
+  const swUrl = window.__SW_URL__;
+  if (swUrl && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register(swUrl).catch(() => { /* 不支持或非安全上下文忽略 */ });
+    });
   }
 })();

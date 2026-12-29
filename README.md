@@ -75,7 +75,8 @@ npm run publish                                    # 国内网络：同步两报
    - `cloudFetch: true`（人民日报、经济日报、郑州日报、科技日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
    - 其余 4 报（河南商报、大河报、国际商报、南阳日报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
    - 定时触发双保险：`sync.yml` 的 4 条独立 cron + 腾讯云 SCF 定时触发器 `dp-timer-06/08/10/12`（北京时间，函数内调 GitHub `workflow_dispatch`，令牌存 SCF 环境变量 `GH_TOKEN`）；配置脚本 `scripts/setup-scf.js`（workflow `setup-scf.yml`）；
-   - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。首页等页面全部按北京时间（`Asia/Shanghai`）静态生成；`dist/version.json` 供前端检测新构建并自动刷新旧缓存页。
+   - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。首页等页面全部按北京时间（`Asia/Shanghai`）静态生成；`dist/version.json` + `dist/sw.js`（Service Worker）让每次访问都绕过 GitHub Pages 的 10 分钟 HTML 缓存，旧标签页发现新构建也会自动刷新。
+   - 空间清理：`data` 分支每次孤儿单提交强推（仅最新一期，约 36MB）；每次同步结束自动清理临时/下线目录；Pages artifact 保留 1 天且每次部署后只保留最新 1 个（545MB → 37MB）。
 2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 4 个源站域名）：
    - 调用方式：`scripts/lib/tencent.js` 用 TC3-HMAC-SHA256 签名调用 SCF `Invoke`，`ClientContext` 传原始 JSON `{url, as}`；函数返回 `{ok, status, contentType, body|bodyBase64}`；
    - `scripts/lib/http.js` 在 `CN_PROXY=true` 且 host 命中白名单时自动走 SCF，其余照旧直连；

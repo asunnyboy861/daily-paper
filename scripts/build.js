@@ -74,14 +74,14 @@ function header(active = '') {
   <div class="wrap header-inner">
     <a class="brand" href="${url('')}" aria-label="${esc(SITE_NAME)} 首页">
       <span class="brand-name">${esc(SITE_NAME)}</span>
-      <span class="brand-sub">DailyPaper · ${esc(SITE_TAGLINE)}</span>
+      <span class="brand-sub">${esc(SITE_TAGLINE)}</span>
     </a>
     <nav class="nav" aria-label="主导航">
       ${links.map((l) => `<a href="${l.href}"${l.key === active ? ' class="active" aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
-      <button class="icon-btn" id="themeBtn" type="button" title="切换深浅色" aria-label="切换深浅色">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-      </button>
     </nav>
+    <button class="icon-btn" id="themeBtn" type="button" title="切换深浅色" aria-label="切换深浅色">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
   </div>
 </header>`;
 }
@@ -145,7 +145,7 @@ ${ogImg}
 <meta name="twitter:description" content="${esc(description)}">
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${BUILD_ID}">
 ${ld}
-<script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};window.__VERSION_URL__=${JSON.stringify(url('version.json'))};</script>
+<script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};window.__VERSION_URL__=${JSON.stringify(url('version.json'))};window.__SW_URL__=${JSON.stringify(url('sw.js'))};</script>
 </head>
 <body class="${bodyClass}">
 ${header(active)}
@@ -184,7 +184,6 @@ function renderHome() {
     return `<article class="card" style="--accent:${esc(p.accent || '#b3261e')}">
   <a class="card-cover" href="${paperUrl}" aria-label="阅读${esc(e.name)}本期">
     ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue?.date || '')} ${esc(issue?.pages?.[0]?.name || '头版')} 版面封面" width="480" height="694" loading="lazy" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
-    <span class="card-badge ${st.cls}">${esc(st.label)}</span>
   </a>
   <div class="card-body">
     <div class="card-title-row">
@@ -192,6 +191,7 @@ function renderHome() {
       <span class="card-region">${esc(e.region || '')}</span>
     </div>
     <div class="card-meta">
+      <span class="card-badge ${st.cls}">${esc(st.label)}</span>
       <span>${esc(metaDate)}</span>
       <span>共 ${issue?.pageCount ?? 0} 版</span>
       <span>${issue?.articleCount ?? 0} 篇文章</span>
@@ -349,7 +349,7 @@ function renderPaper(e) {
       <span>${esc(cnDate(issue.date))} ${esc(issue.weekday || '')}</span><span class="dot"></span>
       <span>共 ${issue.pageCount} 版</span><span class="dot"></span>
       <span>${issue.articleCount} 篇文章</span><span class="dot"></span>
-      <span class="card-badge ${st.cls}" style="position:static;background:transparent;border:0;padding:0">${esc(st.label)}${e.syncedAt ? ` · ${esc(fmtHM(e.syncedAt))}` : ''}</span>
+      <span class="card-badge ${st.cls}">${esc(st.label)}${e.syncedAt ? ` · ${esc(fmtHM(e.syncedAt))}` : ''}</span>
     </div>
     <div class="paper-actions">
       <a class="btn btn-primary" href="${esc(issue.issueUrl)}" target="_blank" rel="noopener">查看官方原版</a>

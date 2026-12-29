@@ -23,6 +23,7 @@ permissions:
   pages: write        # 部署 Pages
   id-token: write     # deploy-pages 需要
   issues: write       # 失败告警建 Issue
+  actions: write      # 清理旧 artifacts
 
 concurrency:
   group: sync-and-deploy
@@ -102,10 +103,22 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          retention-days: 1
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Cleanup old artifacts (keep latest only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            --jq '.artifacts | sort_by(.created_at) | reverse | .[1:] | .[].id' \
+            | while read -r id; do
+                [ -n "$id" ] && gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" >/dev/null 2>&1 || true
+              done
 
       - name: Alert on failure
         if: failure() || steps.sync.outcome == 'failure'

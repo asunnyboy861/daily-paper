@@ -231,6 +231,18 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 }
 
 if (!dryRun) {
+  // 清理旧数据：仅保留配置中的报纸最新一期目录，移除临时目录与已下线报纸的残留，避免占用空间
+  const keepIds = new Set(registry.papers.filter((p) => p.enabled).map((p) => p.id));
+  try {
+    const dirs = await fs.readdir(LATEST, { withFileTypes: true });
+    for (const ent of dirs) {
+      if (!ent.isDirectory()) continue;
+      if (ent.name.startsWith('.tmp-') || !keepIds.has(ent.name)) {
+        await fs.rm(path.join(LATEST, ent.name), { recursive: true, force: true });
+        console.log(`[cleanup] 已移除过期数据目录：data/latest/${ent.name}`);
+      }
+    }
+  } catch { /* ignore */ }
   await writeIndex({
     schemaVersion: 1,
     buildId: buildId(),
