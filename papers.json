@@ -32,6 +32,7 @@
         "baseUrl": "https://paper.people.com.cn",
         "entry": "/rmrb/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
         "pageImage": {
+          "preferPreview": true,
           "width": 1400,
           "quality": 80
         },

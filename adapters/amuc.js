@@ -87,11 +87,14 @@ function pickPdf($, pageUrl) {
   return href ? absUrl(href, pageUrl) : null;
 }
 
-function pickImageSources($, pageUrl) {
+function pickImageSources($, pageUrl, cfg = {}) {
+  const pi = cfg.pageImage || {};
   let src = $('img.preview').first().attr('src') || $('img[usemap]').first().attr('src') || '';
   if (!src) return { imageSource: null, imageFallback: null };
   const preview = absUrl(src, pageUrl);
-  // 预览图 URL 形如 xxx.jpg.2；去掉末尾 .2 即官方大图
+  // 预览图 URL 形如 xxx.jpg.2（人民日报 800×1143 / 260KB）；去掉末尾 .2 为官方大图（2119×3027 / 4.9MB）
+  // preferPreview: 直接用预览图，避免云端每次下载上百 MB 大图
+  if (pi.preferPreview) return { imageSource: preview, imageFallback: preview };
   const full = /\.jpg\.2$/i.test(preview) ? preview.replace(/\.2$/i, '') : preview;
   return { imageSource: full, imageFallback: preview };
 }
@@ -194,7 +197,7 @@ export async function fetchIssue(paper, date, ctx) {
     const pdfUrl = pickPdf($, p.url);
     const pageNo = parsePageNo(p.name);
     const name = normalizePageName(p.name, pageNo);
-    const { imageSource, imageFallback } = pickImageSources($, p.url);
+    const { imageSource, imageFallback } = pickImageSources($, p.url, cfg);
     const links = collectArticleLinks($, p.url);
     pages.push({
       pageNo,

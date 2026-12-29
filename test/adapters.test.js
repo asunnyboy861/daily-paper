@@ -162,7 +162,7 @@ describe('amuc 适配器 · 人民日报（rmrb）', () => {
     assert.equal(p.pageNo, '01');
     assert.equal(p.name, '01版：要闻');
     assert.equal(p.pdfUrl, 'https://paper.people.com.cn/rmrb/pc/attachement/202612/28/65031812-2804-481d-b30c-732acc094cc8.pdf');
-    assert.equal(p.imageSource, 'https://paper.people.com.cn/rmrb/pc/pic/202612/28/d302f1b2-438c-47f9-9046-3daaffcaaf11.jpg');
+    assert.equal(p.imageSource, 'https://paper.people.com.cn/rmrb/pc/pic/202612/28/d302f1b2-438c-47f9-9046-3daaffcaaf11.jpg.2');
     assert.match(p.imageFallback, /\.jpg\.2$/);
     assert.ok(p.articleIds.length >= 5);
 
