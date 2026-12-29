@@ -1,0 +1,47 @@
+name: probe-overseas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe new paper sources from GitHub runner (US)
+        run: |
+          node --input-type=module <<'EOF'
+          const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+          const urls = [
+            ['gmrb-node', 'https://epaper.gmw.cn/gmrb/html/layout/202612/29/node_01.html'],
+            ['gmrb-art', 'https://epaper.gmw.cn/gmrb/html/content/202612/29/content_34153.html'],
+            ['gmrb-img', 'https://epaper.gmw.cn/gmrb/html/pic/202612/29/44f82d3b-77df-4a30-8838-8f01948ed9c8.jpg.2'],
+            ['wzb-node', 'https://epaper.gmw.cn/wzb/html/layout/202612/26/node_01.html'],
+            ['bj-data', 'https://epaper.bjnews.com.cn/html/2026/20261229/data.json'],
+            ['bj-art', 'https://epaper.bjnews.com.cn/html/2026/20261229/20261229_A01/20261229_A01_02_4965_2137569570066534401.html'],
+            ['bj-img', 'https://epfile.bjnews.com.cn/group1/M00/08/93/rBFjgmsyfnKAdwXvAAnu3oI4-3c833.JPG'],
+            ['szsb-node', 'https://szsb.sznews.com/PC/layout/202612/25/node_01.html'],
+            ['szsb-art', 'https://szsb.sznews.com/PC/content/202612/25/content_3500916.html'],
+            ['szsb-img', 'https://szsb.sznews.com/attachment/images/202612/25/3e5a4fa5-cad1-456d-8353-af7da7b50ae2.jpg.2'],
+            ['gz-node', 'https://gzdaily.dayoo.com/pc/html/2026-12/29/node_1.htm?v=1'],
+            ['gz-art', 'https://gzdaily.dayoo.com/pc/html/2026-12/29/content_866_919732.htm'],
+            ['gz-img', 'https://gzdaily.dayoo.com/pc/resfile/2026-12-29/A1/gzrb20261229A1_s.jpg'],
+            ['xfrb-node', 'http://dzb.xfrb.com.cn/Html/2026-12-29/Qpaper.html'],
+            ['xfrb-p2', 'http://dzb.xfrb.com.cn/Html/2026-12-29/Qpaper_22366.html'],
+            ['xfrb-art', 'http://dzb.xfrb.com.cn/Html/2026-12-29/78096.html'],
+            ['xfrb-img', 'http://dzb.xfrb.com.cn/UploadFiles/image/20261229/202612290927003331.jpg'],
+          ];
+          for (const [id, u] of urls) {
+            const t0 = Date.now();
+            try {
+              const r = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+              const b = await r.arrayBuffer();
+              console.log(`${id}\t${r.status}\t${b.byteLength}\t${Date.now() - t0}ms\t${r.headers.get('content-type')}`);
+            } catch (e) {
+              console.log(`${id}\tERR\t${Date.now() - t0}ms\t${e.cause?.code || e.message}`);
+            }
+          }
+          EOF
