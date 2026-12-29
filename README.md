@@ -67,14 +67,15 @@ npm run publish                                    # 国内网络：同步两报
 | `newpaper.dahe.cn/hnsb`、`/dhb`（河南商报、大河报） | 403（WAF 拦截海外 IP；换 UA / 强制 IP / Cloudflare Worker 代理均 403） | `cloudFetch: false`，由**国内本机**抓取 |
 | `epa.comnews.cn`（国际商报） | 418（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 |
 | `epaper.stdaily.com`（科技日报，API + `kjrbdy.stdaily.com` 版面图） | 200（接口与图片均可直连） | `cloudFetch: true`，云端直接抓取 |
-| `epaper.01ny.cn/http_rb`（南阳日报） | 403（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 / 官方直连 |
+| `epaper.01ny.cn/http_rb`（南阳日报） | 403（WAF 拦截海外 IP） | `cloudFetch: false`，经腾讯云 SCF 国内出口代理抓取 / 官方直连 |
 
 **结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 4 家站点（hnsb / dhb / nyrb 403、gjsb 418）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**8 报全部云端自动更新，不依赖任何本机**：
 
-1. **云端抓取（GitHub Actions，每天 06:00/08:00/10:00/12:00 北京时间）**：
+1. **云端抓取（GitHub Actions，每天 06:07/08:07/10:07/12:07 北京时间）**：
    - `cloudFetch: true`（人民日报、经济日报、郑州日报、科技日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
    - 其余 4 报（河南商报、大河报、国际商报、南阳日报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
-   - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。共 303 个文章页。
+   - 定时触发双保险：`sync.yml` 的 4 条独立 cron + 腾讯云 SCF 定时触发器 `dp-timer-06/08/10/12`（北京时间，函数内调 GitHub `workflow_dispatch`，令牌存 SCF 环境变量 `GH_TOKEN`）；配置脚本 `scripts/setup-scf.js`（workflow `setup-scf.yml`）；
+   - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。首页等页面全部按北京时间（`Asia/Shanghai`）静态生成；`dist/version.json` 供前端检测新构建并自动刷新旧缓存页。
 2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 4 个源站域名）：
    - 调用方式：`scripts/lib/tencent.js` 用 TC3-HMAC-SHA256 签名调用 SCF `Invoke`，`ClientContext` 传原始 JSON `{url, as}`；函数返回 `{ok, status, contentType, body|bodyBase64}`；
    - `scripts/lib/http.js` 在 `CN_PROXY=true` 且 host 命中白名单时自动走 SCF，其余照旧直连；
