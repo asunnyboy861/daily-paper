@@ -3,13 +3,14 @@
 > 每日数字报 · 与官方同步 —— 把各报官方电子版整理成干净、快速、移动端友好的在线读报站。
 
 - 线上站点：<https://asunnyboy861.github.io/daily-paper/>
-- 当前接入（14 份，按「国家报纸在前、地方报纸在后」排序）：
-  - 全国：人民日报（`rmrb`）、光明日报（`gmrb`）、经济日报（`jjrb`）、科技日报（`kjrb`）、国际商报（`gjsb`）、文摘报（`wzb`）、消费日报（`xfrb`）
+- 当前接入（17 份，按「国家报纸在前、地方报纸在后」排序）：
+  - 全国：人民日报（`rmrb`）、人民日报海外版（`rmrbhwb`）、光明日报（`gmrb`）、经济日报（`jjrb`）、科技日报（`kjrb`）、国际商报（`gjsb`）、上海证券报（`cnstock`）、中国医药报（`cnpharm`）、文摘报（`wzb`）、消费日报（`xfrb`）
   - 地方：新京报（`bjnews`，北京）、广州日报（`gzdaily`，广州）、深圳商报（`szsb`，深圳）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、南阳日报（`nyrb`）
-  - 方正电子报系：郑州日报、河南商报、大河报、南阳日报、广州日报（`adapters/founder.js`）
-  - 人民网/光明网 amucsite freePaper 系：人民日报、经济日报、国际商报、光明日报、文摘报、深圳商报（`adapters/amuc.js`）
+  - 方正电子报系：郑州日报、河南商报、大河报、南阳日报、广州日报、上海证券报（`adapters/founder.js`）
+  - 人民网/光明网 amucsite freePaper 系：人民日报、人民日报海外版、经济日报、国际商报、光明日报、文摘报、深圳商报（`adapters/amuc.js`）
   - API/JSON 型：科技日报（`adapters/stdaily.js`）、新京报（`adapters/bjnews.js`）
-  - 消费日报专用：`adapters/xfrb.js`
+  - 专用适配器：消费日报（`adapters/xfrb.js`）、中国医药报（`adapters/cnpharm.js`）
+  - 说明：`dzb.whb.cn` 已下线、`wxb.whb.cn`（文学报）停刊并冻结于 2024-12-26、`gjjrb`（国际金融报）为微信登录付费阅读，均无法自动抓取正文。
 - 架构说明与复刻规范：[TR-20261228在线看报纸操作指南.MD](./TR-20261228在线看报纸操作指南.MD)
 
 ## 特性
@@ -33,6 +34,7 @@
 │  ├─ stdaily.js                # 科技日报 API 适配器（periodTime / editionId / articleId）
 │  ├─ bjnews.js                 # 新京报适配器（data.json + 文章页）
 │  ├─ xfrb.js                   # 消费日报适配器（版面目录 + PDF 渲染）
+│  ├─ cnpharm.js                # 中国医药报适配器（area[url] 热区 + PDF 渲染）
 │  └─ index.js                  # 适配器注册表
 ├─ scripts/
 │  ├─ sync.js                   # 同步主流程（CLI：--paper --date --force --dry-run）
@@ -78,20 +80,23 @@ npm run publish                                    # 国内网络：同步两报
 | `gzdaily.dayoo.com`（广州日报） | 200（版面/文章/官方大图均可直连） | `cloudFetch: true`，云端直接抓取 |
 | `dzb.xfrb.com.cn`（消费日报） | 200（版面/文章/PDF 均可直连） | `cloudFetch: true`，云端直接抓取（PDF 渲染版面图） |
 | `szsb.sznews.com`（深圳商报） | 567（WAF 拦截海外 IP） | `cloudFetch: false`，经腾讯云 SCF 国内出口代理抓取 |
+| `paper.people.com.cn/rmrbhwb`（人民日报海外版） | 200（版面/图片/PDF 均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `bk.cnpharm.com`（中国医药报） | 200（版面/文章/PDF 均可直连） | `cloudFetch: true`，云端直接抓取（PDF 渲染版面图） |
+| `paper.cnstock.com`、`oss.cnstock.com`（上海证券报） | 海外连接超时 | `cloudFetch: false`，经腾讯云 SCF 代理抓取（仅收录新闻版面，排除「信息披露」版块） |
 
-**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 5 家站点（hnsb / dhb / nyrb / gjsb / szsb）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**14 报全部云端自动更新，不依赖任何本机**：
+**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截或限流的站点（hnsb / dhb / nyrb / gjsb / szsb / cnstock）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**17 报全部云端自动更新，不依赖任何本机**：
 
 1. **云端抓取（GitHub Actions，每天 06:07/08:07/10:07/12:07 北京时间）**：
    - `cloudFetch: true`（人民日报、光明日报、经济日报、科技日报、国际商报、文摘报、消费日报、新京报、广州日报、郑州日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
    - 其余 4 报（河南商报、大河报、南阳日报、深圳商报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
    - 定时触发双保险：`sync.yml` 的 4 条独立 cron + 腾讯云 SCF 定时触发器 `dp-timer-06/08/10/12`（北京时间，函数内调 GitHub `workflow_dispatch`，令牌存 SCF 环境变量 `GH_TOKEN`）；配置脚本 `scripts/setup-scf.js`（workflow `setup-scf.yml`）；
    - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。首页等页面全部按北京时间（`Asia/Shanghai`）静态生成；`dist/version.json` + `dist/sw.js`（Service Worker）让每次访问都绕过 GitHub Pages 的 10 分钟 HTML 缓存，旧标签页发现新构建也会自动刷新。
-   - 空间清理：`data` 分支每次孤儿单提交强推（仅最新一期，14 报约 74MB）；每次同步结束自动清理临时/下线目录；Pages artifact 保留 1 天且每次部署后只保留最新 1 个。
+   - 空间清理：`data` 分支每次孤儿单提交强推（仅最新一期，17 报约 80MB）；每次同步结束自动清理临时/下线目录；Pages artifact 保留 1 天且每次部署后只保留最新 1 个。
 2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 5 个源站域名）：
    - 调用方式：`scripts/lib/tencent.js` 用 TC3-HMAC-SHA256 签名调用 SCF `Invoke`，`ClientContext` 传原始 JSON `{url, as}`；函数返回 `{ok, status, contentType, body|bodyBase64}`；
    - `scripts/lib/http.js` 在 `CN_PROXY=true` 且 host 命中白名单时自动走 SCF，其余照旧直连；
    - 鉴权：专用子用户 `dp-sync`（仅附加 `QcloudSCFFullAccess` 策略），密钥存 GitHub Secrets `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` / `TENCENT_REGION` / `TENCENT_FUNCTION`；一次性使用的主账号密钥已删除。
-3. **官方原版直连页 `/live/<id>/`（全部 14 报）**：按日期规则构造官方入口、iframe 嵌入官方版面、各版官方大图/PDF 直链，作为实时兜底与官方核对入口。
+3. **官方原版直连页 `/live/<id>/`（全部 17 报）**：按日期规则构造官方入口、iframe 嵌入官方版面、各版官方大图/PDF 直链，作为实时兜底与官方核对入口。
 4. **本机 `npm run publish`（可选，非必需）**：手动运行可提前抓取并推送，不运行也不影响每日更新。
 
 ## 新增一份报纸
