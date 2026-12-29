@@ -32,7 +32,7 @@ const args = parseArgs(process.argv.slice(2));
 const force = args.force || process.env.FORCE === 'true';
 const onlyPaper = args.paper || process.env.ONLY_PAPER || '';
 const dryRun = Boolean(args.dryRun);
-const date = args.date || todayCST();
+const date = args.date || process.env.SYNC_DATE || todayCST();
 const cloudMode = process.env.CLOUD_MODE === 'true'; // GitHub Actions 海外 Runner 模式：只抓 cloudFetch=true 的报纸
 const cnProxy = process.env.CN_PROXY === 'true';      // 开启腾讯云 SCF 国内出口代理：被海外拦截的报纸也能云端抓取
 const registry = JSON.parse(await fs.readFile('papers.json', 'utf8'));

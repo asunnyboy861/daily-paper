@@ -17,6 +17,10 @@ on:
         description: '仅同步指定报纸 id（留空=全部）'
         type: string
         default: ''
+      date:
+        description: '指定目标日期 YYYY-MM-DD（留空=今天，北京时间；用于补抓/验证）'
+        type: string
+        default: ''
 
 permissions:
   contents: write     # 推送 data 分支
@@ -68,6 +72,7 @@ jobs:
         env:
           FORCE: ${{ inputs.force }}
           ONLY_PAPER: ${{ inputs.paper }}
+          SYNC_DATE: ${{ inputs.date }}
           CLOUD_MODE: 'true'          # 海外 Runner：cloudFetch=true 的报纸直连抓取；被海外拦截的经腾讯云 SCF 国内出口代理抓取
           CN_PROXY: 'true'
           TENCENT_SECRET_ID: ${{ secrets.TENCENT_SECRET_ID }}
