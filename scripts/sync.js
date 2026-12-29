@@ -49,7 +49,7 @@ async function hasCover(paperId) {
   return exists(path.join(LATEST, paperId, 'cover.webp'));
 }
 
-async function indexEntry(paper, issue, status, message) {
+async function indexEntry(paper, issue, status, message, syncedAtOverride) {
   const cover = issue && (await hasCover(paper.id)) ? `data/latest/${paper.id}/cover.webp` : null;
   return {
     id: paper.id,
@@ -64,7 +64,8 @@ async function indexEntry(paper, issue, status, message) {
     issue: issue ? `data/latest/${paper.id}/issue.json` : null,
     pageCount: issue?.pageCount || 0,
     articleCount: issue?.articleCount || 0,
-    syncedAt: issue?.fetchedAt || null,
+    // syncedAt 表示「最近一次同步校验时间」：当日已同步/内容未变化的跳过分支也会刷新为本次运行时间
+    syncedAt: syncedAtOverride || issue?.fetchedAt || null,
     source: paper.homepage,
     sourceIssue: issue?.issueUrl || null,
   };
@@ -141,7 +142,7 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
     const fetchedToday = cstDateOf(existing.fetchedAt) === date;
     if (offsets.length === 1 || fetchedToday) {
       log(`skip：${existing.date} 已同步`);
-      indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
+      indexPapers.push(await indexEntry(paper, existing, 'ok', '', new Date().toISOString()));
       report.push({ id: paper.id, status: 'skip' });
       continue;
     }
@@ -209,7 +210,7 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
       if (existing?.contentHash === final.contentHash) {
         await discardTmp(paper.id);
         log(`skip：内容未变化（${final.date}）`);
-        indexPapers.push(await indexEntry(paper, existing, 'ok', ''));
+        indexPapers.push(await indexEntry(paper, existing, 'ok', '', new Date().toISOString()));
         report.push({ id: paper.id, status: 'skip-unchanged' });
         continue;
       }
