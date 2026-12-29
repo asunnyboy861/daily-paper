@@ -1,0 +1,30 @@
+name: setup-scf-scheduler
+
+# 一次性/可重复执行：把 SCF 代理函数更新为支持定时 dispatch 的版本，并创建北京时间 06/08/10/12 点定时触发器
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update SCF code, env and timer triggers
+        env:
+          TENCENT_SECRET_ID: ${{ secrets.TENCENT_SECRET_ID }}
+          TENCENT_SECRET_KEY: ${{ secrets.TENCENT_SECRET_KEY }}
+          TENCENT_REGION: ${{ secrets.TENCENT_REGION }}
+          TENCENT_FUNCTION: ${{ secrets.TENCENT_FUNCTION }}
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+        run: node scripts/setup-scf.js

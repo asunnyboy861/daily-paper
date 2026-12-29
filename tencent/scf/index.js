@@ -54,8 +54,51 @@ function fetchUrl(url, redirects) {
   });
 }
 
+// 定时触发器（Type=Timer）或显式 {action:'dispatch'}：调用 GitHub workflow_dispatch 触发同步
+function dispatchGithub(reason) {
+  const token = process.env.GH_TOKEN;
+  const repo = process.env.GH_REPO || 'asunnyboy861/daily-paper';
+  const workflow = process.env.GH_WORKFLOW || 'sync.yml';
+  if (!token) return Promise.resolve({ ok: false, error: 'missing GH_TOKEN' });
+  const body = JSON.stringify({ ref: 'main' });
+  return new Promise((resolve) => {
+    const req = https.request({
+      hostname: 'api.github.com',
+      path: `/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'dp-scheduler',
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      timeout: 20000,
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({
+        ok: res.statusCode >= 200 && res.statusCode < 300,
+        status: res.statusCode,
+        reason,
+        body: Buffer.concat(chunks).toString('utf8').slice(0, 200),
+      }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', (e) => resolve({ ok: false, error: String((e && e.message) || e) }));
+    req.end(body);
+  });
+}
+
 exports.main = async (event, context) => {
+  if (event && (event.Type === 'Timer' || event.type === 'Timer')) {
+    return dispatchGithub(event.TriggerName || event.triggerName || 'timer');
+  }
   const payload = parsePayload(event, context);
+  if (payload.action === 'dispatch') {
+    return dispatchGithub(payload.reason || 'manual');
+  }
   const target = payload.url;
   if (!target) {
     return { ok: false, error: 'missing url', debug: { eventKeys: Object.keys(event || {}), ctxKeys: Object.keys(context || {}) } };

@@ -7,7 +7,6 @@ on:
     - cron: '7 0 * * *'    # 北京时间 08:07
     - cron: '7 2 * * *'    # 北京时间 10:07
     - cron: '7 4 * * *'    # 北京时间 12:07
-    - cron: '41 0 * * *'   # TEMP: 验证 schedule 触发，验证后删除
   workflow_dispatch:
     inputs:
       force:
