@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import pLimit from 'p-limit';
 import { http } from './http.js';
 
 /** 用 pdfjs-dist + @napi-rs/canvas 把 PDF 第 1 页渲染为 PNG（跨平台，不依赖 poppler） */
@@ -52,14 +53,13 @@ export async function processIssue(paper, issue, outDir) {
   const pagesDir = path.join(outDir, 'pages');
   await fs.mkdir(pagesDir, { recursive: true });
 
-  let coverDone = false;
-  let ok = 0;
-
-  for (const page of issue.pages) {
+  // 版面图并发处理（保留原版面顺序；同 host 下载仍受 http 层限流约束）
+  const limit = pLimit(3);
+  const results = await Promise.all(issue.pages.map((page) => limit(async () => {
     let result = null;
     let source = 'none';
 
-    // 1) 官方大图（hnsb）
+    // 1) 官方大图（hnsb / gz / bjnews / cnstock / szsb）
     if (page.imageSource) {
       try {
         const r = await http.get(page.imageSource, { as: 'buffer', timeoutMs: 30000 });
@@ -72,7 +72,7 @@ export async function processIssue(paper, issue, outDir) {
       }
     }
 
-    // 2) 官方 PDF 渲染（zzrb）
+    // 2) 官方 PDF 渲染（zzrb / xfrb / cnpharm）
     if (!result && page.pdfUrl) {
       try {
         const r = await http.get(page.pdfUrl, { as: 'buffer', timeoutMs: 60000, retries: 1 });
@@ -99,6 +99,12 @@ export async function processIssue(paper, issue, outDir) {
       }
     }
 
+    return { page, result, source };
+  })));
+
+  let coverDone = false;
+  let ok = 0;
+  for (const { page, result, source } of results) {
     if (result) {
       const file = `${page.pageNo}.webp`;
       await fs.writeFile(path.join(pagesDir, file), result.buf);
@@ -116,7 +122,6 @@ export async function processIssue(paper, issue, outDir) {
       page.image = null;
       console.warn(`[${paper.id}] 版面 ${page.pageNo} 无可用版面图（保留官方 PDF 直链）`);
     }
-
     delete page.imageSource;
     delete page.imageFallback;
   }

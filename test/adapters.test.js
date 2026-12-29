@@ -10,6 +10,7 @@ import { fetchIssue as fetchAmuc } from '../adapters/amuc.js';
 import { fetchIssue as fetchStdaily } from '../adapters/stdaily.js';
 import { fetchIssue as fetchXfrb } from '../adapters/xfrb.js';
 import { fetchIssue as fetchBjnews } from '../adapters/bjnews.js';
+import { fetchIssue as fetchCnpharm } from '../adapters/cnpharm.js';
 import { normalizePageName, parsePageNo, sanitizeContent, toText, extractImages } from '../scripts/lib/text.js';
 import { validateIssue } from '../scripts/validate.js';
 
@@ -308,6 +309,36 @@ describe('bjnews 适配器 · 新京报', () => {
 
   test('日期不一致返回 null', async () => {
     const issue = await fetchBjnews(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.equal(issue, null);
+  });
+});
+
+describe('cnpharm 适配器 · 中国医药报', () => {
+  const paper = paperOf('cnpharm');
+  const http = mockHttp({
+    '/1.html': fixture('cnpharm/1.html'),
+    '327341.html': fixture('cnpharm/327341.html'),
+  });
+
+  test('解析版面、官方 PDF、缩略图兜底与文章正文', async () => {
+    const issue = await fetchCnpharm(paper, '2026-12-24', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 1);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, '01');
+    assert.equal(p.name, '01版：医药专刊');
+    assert.equal(p.pdfUrl, 'http://bk.cnpharm.com/zgyyb/2026/12/24/01.pdf');
+    assert.equal(p.imageSource, null); // 走 PDF 渲染
+    assert.match(p.imageFallback, /\/zgyyb\/2026\/12\/24\/L01\.jpg$/);
+    const a = issue.articles.find((x) => x.id === '327341');
+    assert.ok(a);
+    assert.equal(a.title, '【药事2026】全球医药市场十大趋势');
+    assert.equal(a.publishedAt, '2026-12-24');
+    assert.ok(a.contentText.includes('全球医药市场'));
+  });
+
+  test('日期不一致返回 null', async () => {
+    const issue = await fetchCnpharm(paper, '2026-12-23', { http, log: { warn() {} } });
     assert.equal(issue, null);
   });
 });

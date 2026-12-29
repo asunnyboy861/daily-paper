@@ -3,6 +3,11 @@ name: setup-scf-scheduler
 # 一次性/可重复执行：把 SCF 代理函数更新为支持定时 dispatch 的版本，并创建北京时间 06/08/10/12 点定时触发器
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: '更新后是否立即调用一次 dispatch 自测（会触发一次同步）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,4 +32,5 @@ jobs:
           TENCENT_REGION: ${{ secrets.TENCENT_REGION }}
           TENCENT_FUNCTION: ${{ secrets.TENCENT_FUNCTION }}
           GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+          TEST_DISPATCH: ${{ inputs.test && '1' || '0' }}
         run: node scripts/setup-scf.js

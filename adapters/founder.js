@@ -4,6 +4,7 @@
 //   - 抛出 Error：网络或结构异常（由 sync.js 捕获并保留 lastGood）
 
 import * as cheerio from 'cheerio';
+import pLimit from 'p-limit';
 import {
   absUrl, normalizePageName, parsePageNo, sanitizeContent, toText, extractImages,
 } from '../scripts/lib/text.js';
@@ -47,7 +48,8 @@ function matchDate($, html, cfg, date) {
     return v === date;
   }
   if (dm.type === 'text') {
-    const v = ($(dm.selector || '').first().text() || '').trim();
+    const norm = (s) => String(s || '').replace(/\s+/g, '');
+    const v = norm($(dm.selector || '').first().text());
     const [y, m, d] = date.split('-');
     const cn = (s) => String(Number(s));
     const cands = [`${y}年${cn(m)}月${cn(d)}日`, `${y}-${m}-${d}`, `${y}${m}/${d}`, `${y}${m}${d}`];
@@ -69,7 +71,8 @@ function pageSortKey(pageNo) {
   return [m[1].toUpperCase(), Number(m[2])];
 }
 
-const PAGE_NAME_RE = /^第?\s*[A-Z]?\d{1,3}\s*版/;
+// 兼容「第01版：要闻 / 01版：要闻 / 1：封面 / 第A1版：头版」等版面名，排除「上一版/下一版/返回首页」导航按钮
+const PAGE_NAME_RE = /^第?\s*[A-Z]?\d{1,3}\s*(?:版|[：:]|\s)/;
 
 function discoverPages(first$, firstUrl, cfg) {
   const list = [];
@@ -112,10 +115,16 @@ function discoverPages(first$, firstUrl, cfg) {
     if (!list.length) add(new URL(firstUrl).pathname.split('/').pop(), pageNameFromFirstPage(first$));
   }
 
-  return list.map((p) => {
+  let out = list.map((p) => {
     const name = normalizePageName(p.rawName, '');
     return { ...p, name };
   });
+  // 可选：排除指定版面（如上海证券报的「信息披露」公告版块，动辄上百版且易触发源站限流）
+  if (cfg.excludePagePattern) {
+    const re = new RegExp(cfg.excludePagePattern);
+    out = out.filter((p) => !re.test(p.name) && !re.test(p.rawName || ''));
+  }
+  return out;
 }
 
 function pickPdf($, page, cfg, pageUrl) {
@@ -300,14 +309,15 @@ export async function fetchIssue(paper, date, ctx) {
   const rawPages = discoverPages(first$, firstUrl, cfg);
   if (!rawPages.length) throw new Error(`未发现任何版面: ${entryUrl}`);
 
-  const pages = [];
-  for (const p of rawPages) {
+  // 并发抓取（受 http 层同 host 限流约束：直连 ≤2、SCF 代理 ≤4）
+  const limit = pLimit(4);
+  const pages = (await Promise.all(rawPages.map((p) => limit(async () => {
     let $ = first$;
     if (p.url !== firstUrl) {
       const r = await ctx.http.get(p.url);
       if (!r || !r.text) {
         ctx.log?.warn?.(`[${paper.id}] 版面抓取失败，跳过: ${p.url}`);
-        continue;
+        return null;
       }
       $ = cheerio.load(r.text);
     }
@@ -318,7 +328,7 @@ export async function fetchIssue(paper, date, ctx) {
     const name = normalizePageName(p.name || p.rawName, pageNo);
     const { imageSource, imageFallback } = pickImageSources($, p, cfg, p.url);
     const links = collectArticleLinks($, p.url);
-    pages.push({
+    return {
       pageNo,
       name,
       nodeUrl: p.url,
@@ -327,8 +337,8 @@ export async function fetchIssue(paper, date, ctx) {
       pdfUrl,
       articleIds: links.map((l) => l.id),
       _links: links,
-    });
-  }
+    };
+  })))).filter(Boolean);
 
   pages.sort((a, b) => {
     const [pa, na] = pageSortKey(a.pageNo);
@@ -336,19 +346,21 @@ export async function fetchIssue(paper, date, ctx) {
     return pa === pb ? na - nb : pa.localeCompare(pb);
   });
 
-  // 4) 文章（顺序抓取；http 层已限制同 host 并发 ≤ 2）
-  const articles = [];
-  for (const page of pages) {
+  // 4) 文章（按版面并发，每个版面内按顺序抓取）
+  const articleGroups = await Promise.all(pages.map((page) => limit(async () => {
+    const out = [];
     for (const link of page._links) {
       try {
         const a = await fetchArticle(link, page, paper, cfg, ctx);
-        if (a) articles.push(a);
+        if (a) out.push(a);
         else ctx.log?.warn?.(`[${paper.id}] 文章为空，跳过: ${link.url}`);
       } catch (e) {
         ctx.log?.warn?.(`[${paper.id}] 文章抓取失败，跳过 ${link.url}: ${e.message}`);
       }
     }
-  }
+    return out;
+  })));
+  const articles = articleGroups.flat();
 
   if (!pages.length || !articles.length) throw new Error(`版面或文章为空: ${entryUrl}`);
 

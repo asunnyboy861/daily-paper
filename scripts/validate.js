@@ -61,8 +61,10 @@ export function validateIssue(paper, issue, dir) {
     if ((a.contentText || '').length < 2 && !(a.images || []).length) add(`文章正文为空且无图: ${a.id}`);
   }
 
-  if (imageBytes > 20 * 1024 * 1024) add(`单期图片总量超 20MB: ${(imageBytes / 1024 / 1024).toFixed(1)}MB`);
-  if (JSON.stringify(issue).length > 3 * 1024 * 1024) add('issue.json 超过 3MB');
+  const maxImageBytes = paper?.config?.maxImageBytes || 20 * 1024 * 1024;
+  if (imageBytes > maxImageBytes) add(`单期图片总量超 ${Math.round(maxImageBytes / 1024 / 1024)}MB: ${(imageBytes / 1024 / 1024).toFixed(1)}MB`);
+  const maxIssueJsonBytes = paper?.config?.maxIssueJsonBytes || 3 * 1024 * 1024;
+  if (JSON.stringify(issue).length > maxIssueJsonBytes) add(`issue.json 超过 ${Math.round(maxIssueJsonBytes / 1024 / 1024)}MB`);
 
   if (dir) {
     try {

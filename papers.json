@@ -67,6 +67,55 @@
       }
     },
     {
+      "id": "rmrbhwb",
+      "name": "人民日报海外版",
+      "shortName": "海外版",
+      "publisher": "人民日报社",
+      "region": "全国",
+      "homepage": "http://paper.people.com.cn/rmrbhwb/",
+      "accent": "#9f1239",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "amuc",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "config": {
+        "baseUrl": "http://paper.people.com.cn",
+        "entry": "/rmrbhwb/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": {
+          "preferPreview": true,
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "http://paper.people.com.cn/rmrbhwb/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pages": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09",
+          "10",
+          "11",
+          "12"
+        ],
+        "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
       "id": "gmrb",
       "name": "光明日报",
       "shortName": "光明日报",
@@ -249,6 +298,92 @@
           "09"
         ],
         "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
+      "id": "cnstock",
+      "name": "上海证券报",
+      "shortName": "上证报",
+      "publisher": "上海证券报社",
+      "region": "全国",
+      "homepage": "https://paper.cnstock.com/",
+      "accent": "#0369a1",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "founder",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "config": {
+        "baseUrl": "https://paper.cnstock.com",
+        "dateDir": "/html/{YYYY}-{MM}/{DD}",
+        "entry": "/html/{YYYY}-{MM}/{DD}/node_700.htm",
+        "entryMode": "firstPage",
+        "encoding": "utf-8",
+        "dateMarker": {
+          "type": "text",
+          "selector": ".dzb-head .data-select"
+        },
+        "pdf": {
+          "disabled": true
+        },
+        "pageImage": {
+          "mode": "official-full",
+          "previewSelector": "img#cover",
+          "width": 1400,
+          "quality": 70
+        },
+        "storePdf": false,
+        "maxImageBytes": 47185920,
+        "maxIssueJsonBytes": 5242880,
+        "article": {
+          "title": ".article-content h1",
+          "datesource": ".time-from span",
+          "contentSelector": ".content_article"
+        },
+        "excludePagePattern": "信息披露"
+      },
+      "direct": {
+        "mode": "link",
+        "entry": "https://paper.cnstock.com/html/{YYYY}-{MM}/{DD}/node_700.htm"
+      }
+    },
+    {
+      "id": "cnpharm",
+      "name": "中国医药报",
+      "shortName": "医药报",
+      "publisher": "中国医药报社",
+      "region": "全国",
+      "homepage": "http://bk.cnpharm.com/",
+      "accent": "#0f766e",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "cnpharm",
+      "publishDays": [
+        2,
+        4,
+        6
+      ],
+      "config": {
+        "baseUrl": "http://bk.cnpharm.com",
+        "entry": "/zgyyb/{YYYY}/{MM}/{DD}/1.html",
+        "tolerateMissing": true,
+        "pageImage": {
+          "mode": "pdf-render",
+          "width": 1400,
+          "quality": 80,
+          "fallbackSelector": "#bm_img_bg"
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "link",
+        "entry": "http://bk.cnpharm.com/zgyyb/{YYYY}/{MM}/{DD}/1.html"
       }
     },
     {

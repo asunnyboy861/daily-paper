@@ -178,9 +178,11 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
 
     if (!issue) {
       const late = nowHM() >= '12:00';
-      const st = late ? 'error' : 'pending';
-      const msg = late ? '同步失败，展示上一期；我们正在重试' : `今日尚未发布，先看上一期 ${existing?.date || '—'}`;
-      if (late) hadError = true;
+      // 部分报纸（如中国医药报）在年末/临时休刊时不会出当日刊，可配置 tolerateMissing 避免误报失败
+      const tolerate = paper.config?.tolerateMissing === true;
+      const st = (late && !tolerate) ? 'error' : 'pending';
+      const msg = (late && !tolerate) ? '同步失败，展示上一期；我们正在重试' : `今日尚未发布，先看上一期 ${existing?.date || '—'}`;
+      if (late && !tolerate) hadError = true;
       log(`${st}：${msg}`);
       indexPapers.push(await indexEntry(paper, existing, st, msg));
       report.push({ id: paper.id, status: st });

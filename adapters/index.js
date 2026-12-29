@@ -5,5 +5,6 @@ import * as amuc from './amuc.js';
 import * as stdaily from './stdaily.js';
 import * as xfrb from './xfrb.js';
 import * as bjnews from './bjnews.js';
+import * as cnpharm from './cnpharm.js';
 
-export const adapters = { founder, amuc, stdaily, xfrb, bjnews };
+export const adapters = { founder, amuc, stdaily, xfrb, bjnews, cnpharm };
