@@ -51,7 +51,12 @@ function agentFor(host, ip) {
 
 function limiterFor(url) {
   const host = new URL(url).host;
-  if (!limiters.has(host)) limiters.set(host, pLimit(2));
+  if (!limiters.has(host)) {
+    // 国内代理走 SCF：单次调用有跨海延迟，并发提高到 4 以缩短整体同步时间；直连仍保持 2
+    const hostname = new URL(url).hostname;
+    const concurrency = cnProxyEnabled() && CN_PROXY_HOSTS.has(hostname) ? 4 : 2;
+    limiters.set(host, pLimit(concurrency));
+  }
   return limiters.get(host);
 }
 

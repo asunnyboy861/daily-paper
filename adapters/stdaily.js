@@ -69,6 +69,7 @@ export async function fetchIssue(paper, date, ctx) {
         const contentHtml = sanitizeContent(a.content || '', cfg.siteEntry || 'https://epaper.stdaily.com/');
         const contentText = toText(contentHtml);
         const images = extractImages(contentHtml);
+        if (contentText.length < 2 && images.length === 0) continue; // 跳过空占位条目
         const officialUrl = `${cfg.siteEntry}?isDetail=1&currentNewsId=${encodeURIComponent(a.id || item.id)}`
           + `&currentVersionName=${encodeURIComponent(a.editionName || ed.editionName || '')}`
           + `&currentVersion=${Number(ed.editionCode) || 1}&timeValue=${date}`;

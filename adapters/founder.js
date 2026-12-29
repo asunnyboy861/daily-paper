@@ -232,9 +232,8 @@ async function fetchArticle(link, page, paper, cfg, ctx) {
     });
   }
 
-  // 官方站点偶发空占位条目（标题"无标题"、正文空、无图）：跳过，不计入本期
-  const emptyTitle = !title || title.startsWith('无标题');
-  if (emptyTitle && contentText.length < 5 && images.length === 0) return null;
+  // 跳过官方空占位条目（如「公益广告」「政务融媒部」「无标题」：正文空且无图，仅有标题）
+  if (contentText.length < 2 && images.length === 0) return null;
 
   return {
     id: link.id,

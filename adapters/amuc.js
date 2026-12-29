@@ -141,9 +141,8 @@ async function fetchArticle(link, page, paper, cfg, ctx) {
     if (!images.includes(abs)) images.push(abs);
   });
 
-  // 跳过官方空占位条目
-  const emptyTitle = !title || title.startsWith('无标题');
-  if (emptyTitle && contentText.length < 5 && images.length === 0) return null;
+  // 跳过官方空占位条目（正文空且无图，仅有标题）
+  if (contentText.length < 2 && images.length === 0) return null;
 
   return {
     id: link.id,
