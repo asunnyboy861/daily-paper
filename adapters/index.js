@@ -3,5 +3,7 @@
 import * as founder from './founder.js';
 import * as amuc from './amuc.js';
 import * as stdaily from './stdaily.js';
+import * as xfrb from './xfrb.js';
+import * as bjnews from './bjnews.js';
 
-export const adapters = { founder, amuc, stdaily };
+export const adapters = { founder, amuc, stdaily, xfrb, bjnews };

@@ -9,11 +9,12 @@ export function absUrl(href, base) {
   try { return new URL(href, base).href; } catch { return href; }
 }
 
-/** 版面名归一化：'01版封面' → '01版：封面'；'第02版：要闻综合' → '02版：要闻综合'；'A01版：头版' 保持 */
+/** 版面名归一化：'01版封面' → '01版：封面'；'第02版：要闻综合' → '02版：要闻综合'；'01 头版' / 'A1:新闻' → '01版：头版' / 'A1版：新闻' */
 export function normalizePageName(raw, pageNo) {
   let s = String(raw || '').replace(/\s+/g, ' ').trim();
   s = s.replace(/^第\s*/, '');
-  const m = s.match(/^([A-Z]?\d{1,3})版[：:\s]*(.*)$/);
+  let m = s.match(/^([A-Z]?\d{1,3})版[：:\s]*(.*)$/);
+  if (!m) m = s.match(/^([A-Z]?\d{1,3})[：:\s]+(.+)$/);
   if (m) {
     const no = m[1].toUpperCase();
     const title = (m[2] || '').trim();
@@ -25,7 +26,7 @@ export function normalizePageName(raw, pageNo) {
 
 /** 从版面名或 PDF 路径提取版面序号：zzrb → '01'，hnsb → 'A01' */
 export function parsePageNo(name, pdfUrl) {
-  const m = String(name || '').match(/^([A-Z]?\d{1,3})版/);
+  const m = String(name || '').match(/^([A-Z]?\d{1,3})(?:版|[：:]|\s)/);
   if (m) return m[1];
   const p = String(pdfUrl || '').match(/\/([A-Z]?\d{1,3})\/[^/]+\.pdf/i);
   return p ? p[1] : '';

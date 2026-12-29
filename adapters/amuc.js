@@ -69,8 +69,8 @@ function discoverPages($, entryUrl) {
     const href = String($(el).attr('href') || '').trim();
     if (!/^node_\d+\.html$/i.test(href)) return;
     const raw = clean($(el).text());
-    // 只要「第01版：要闻 / 01版：要闻」这类版面链接，排除「下一版」「上一版」等导航按钮
-    if (!/^第?\s*[A-Z]?\d{1,3}\s*版/.test(raw)) return;
+    // 只要「第01版：要闻 / 01版：要闻 / 01 头版 / A1:新闻」这类版面链接，排除「下一版」「上一版」等导航按钮
+    if (!/^第?\s*[A-Z]?\d{1,3}\s*(?:版|[：:]|\s)/.test(raw)) return;
     const name = normalizePageName(raw);
     const url = absUrl(href, entryUrl);
     if (seen.has(url)) return;
@@ -89,7 +89,8 @@ function pickPdf($, pageUrl) {
 
 function pickImageSources($, pageUrl, cfg = {}) {
   const pi = cfg.pageImage || {};
-  let src = $('img.preview').first().attr('src') || $('img[usemap]').first().attr('src') || '';
+  let src = (pi.selector ? $(pi.selector).first().attr('src') : '')
+    || $('img.preview').first().attr('src') || $('img[usemap]').first().attr('src') || '';
   if (!src) return { imageSource: null, imageFallback: null };
   const preview = absUrl(src, pageUrl);
   // 预览图 URL 形如 xxx.jpg.2（人民日报 800×1143 / 260KB）；去掉末尾 .2 为官方大图（2119×3027 / 4.9MB）
@@ -102,15 +103,17 @@ function pickImageSources($, pageUrl, cfg = {}) {
 function collectArticleLinks($, pageUrl) {
   const out = [];
   const seen = new Set();
-  $('a[href*="content_"]').each((_, el) => {
-    const href = $(el).attr('href');
+  const push = (href, title) => {
     if (!href) return;
     const abs = absUrl(href, pageUrl);
     const m = abs.match(/content_(\d+)\.html/i);
     if (!m || seen.has(abs)) return;
     seen.add(abs);
-    out.push({ id: m[1], url: abs, title: clean($(el).text()) });
-  });
+    out.push({ id: m[1], url: abs, title: clean(title) });
+  };
+  // 部分模板（光明日报/文摘报）文章热区在 <area>，同时也有 <a> 列表
+  $('area[href*="content_"]').each((_, el) => push($(el).attr('href'), $(el).attr('title') || $(el).attr('data-title') || $(el).attr('alt')));
+  $('a[href*="content_"]').each((_, el) => push($(el).attr('href'), $(el).text()));
   return out;
 }
 
@@ -140,6 +143,15 @@ async function fetchArticle(link, page, paper, cfg, ctx) {
     const abs = absUrl(src, link.url);
     if (!images.includes(abs)) images.push(abs);
   });
+  // 配置化文章配图（如深圳商报文章主图在正文外的 .newsimg）
+  if (cfg.article?.imagesSelector) {
+    $(cfg.article.imagesSelector).each((_, el) => {
+      const src = $(el).attr('src');
+      if (!src) return;
+      const abs = absUrl(src, link.url);
+      if (!images.includes(abs)) images.push(abs);
+    });
+  }
 
   // 跳过官方空占位条目（正文空且无图，仅有标题）
   if (contentText.length < 2 && images.length === 0) return null;

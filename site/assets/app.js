@@ -128,6 +128,14 @@
     });
   }
 
+  // 头部高度同步（报纸数量多时桌面端导航换行，需更新吸顶偏移）
+  const headerEl = document.querySelector('.site-header');
+  const syncHeaderH = () => {
+    if (headerEl) root.style.setProperty('--header-h', `${headerEl.offsetHeight}px`);
+  };
+  syncHeaderH();
+  window.addEventListener('resize', syncHeaderH);
+
   // 站点新鲜度：若云端已发布更新的构建（例如次日新报纸），自动刷新当前页一次
   const curBuild = window.__BUILD_ID__;
   const versionUrl = window.__VERSION_URL__;

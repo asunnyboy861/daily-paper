@@ -67,6 +67,391 @@
       }
     },
     {
+      "id": "gmrb",
+      "name": "光明日报",
+      "shortName": "光明日报",
+      "publisher": "光明日报社",
+      "region": "全国",
+      "homepage": "https://epaper.gmw.cn/gmrb/",
+      "accent": "#b91c1c",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "amuc",
+      "publishDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "config": {
+        "baseUrl": "https://epaper.gmw.cn",
+        "entry": "/gmrb/html/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": {
+          "preferPreview": true,
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://epaper.gmw.cn/gmrb/html/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pages": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17"
+        ],
+        "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
+      "id": "jjrb",
+      "name": "经济日报",
+      "shortName": "经日",
+      "publisher": "经济日报社",
+      "region": "全国",
+      "homepage": "http://paper.ce.cn/",
+      "accent": "#b45309",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "amuc",
+      "publishDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "config": {
+        "baseUrl": "http://paper.ce.cn",
+        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": {
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "http://paper.ce.cn/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pages": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09",
+          "10",
+          "11",
+          "12"
+        ],
+        "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
+      "id": "kjrb",
+      "name": "科技日报",
+      "shortName": "科技日报",
+      "publisher": "科技日报社",
+      "region": "全国",
+      "homepage": "https://epaper.stdaily.com/",
+      "accent": "#0e7490",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "stdaily",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "apiBase": "https://epaper.stdaily.com/stdailynewspaperapi/uv/article",
+        "code": "KJRB",
+        "siteEntry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home",
+        "pageImage": {
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home"
+      }
+    },
+    {
+      "id": "gjsb",
+      "name": "国际商报",
+      "shortName": "国际商报",
+      "publisher": "国际商报社",
+      "region": "全国",
+      "homepage": "https://epa.comnews.cn/",
+      "accent": "#6d28d9",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "amuc",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "baseUrl": "https://epa.comnews.cn",
+        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "dateOffsets": [
+          1,
+          0
+        ],
+        "pageImage": {
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "link",
+        "entry": "https://epa.comnews.cn/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pages": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09"
+        ],
+        "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
+      "id": "wzb",
+      "name": "文摘报",
+      "shortName": "文摘报",
+      "publisher": "光明日报社",
+      "region": "全国",
+      "homepage": "https://epaper.gmw.cn/wzb/",
+      "accent": "#a16207",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "amuc",
+      "publishDays": [
+        3,
+        6
+      ],
+      "config": {
+        "baseUrl": "https://epaper.gmw.cn",
+        "entry": "/wzb/html/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": {
+          "preferPreview": true,
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://epaper.gmw.cn/wzb/html/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pages": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09"
+        ],
+        "nodePattern": "node_{PAGE}.html"
+      }
+    },
+    {
+      "id": "xfrb",
+      "name": "消费日报",
+      "shortName": "消费日报",
+      "publisher": "消费日报社",
+      "region": "全国",
+      "homepage": "http://dzb.xfrb.com.cn/",
+      "accent": "#be123c",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "xfrb",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "baseUrl": "http://dzb.xfrb.com.cn",
+        "entry": "/Html/{YYYY}-{MM}-{DD}/Qpaper.html",
+        "pageImage": {
+          "mode": "pdf-render",
+          "width": 1400,
+          "quality": 80,
+          "fallbackSelector": "#mappaper"
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "link",
+        "entry": "http://dzb.xfrb.com.cn/Html/{YYYY}-{MM}-{DD}/Qpaper.html"
+      }
+    },
+    {
+      "id": "bjnews",
+      "name": "新京报",
+      "shortName": "新京报",
+      "publisher": "新京报社",
+      "region": "北京",
+      "homepage": "https://epaper.bjnews.com.cn/",
+      "accent": "#dc2626",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "bjnews",
+      "publishDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "config": {
+        "baseUrl": "https://epaper.bjnews.com.cn",
+        "dataPath": "/html/{YYYY}/{YYYYMMDD}/data.json",
+        "pageImage": {
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false
+      },
+      "direct": {
+        "mode": "link",
+        "entry": "https://epaper.bjnews.com.cn/"
+      }
+    },
+    {
+      "id": "gzdaily",
+      "name": "广州日报",
+      "shortName": "广州日报",
+      "publisher": "广州日报社",
+      "region": "广东·广州",
+      "homepage": "https://gzdaily.dayoo.com/",
+      "accent": "#c2410c",
+      "enabled": true,
+      "cloudFetch": true,
+      "adapter": "founder",
+      "publishDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "config": {
+        "baseUrl": "https://gzdaily.dayoo.com",
+        "dateDir": "/pc/html/{YYYY}-{MM}/{DD}",
+        "entry": "/pc/html/{YYYY}-{MM}/{DD}/node_1.htm?v=1",
+        "entryMode": "firstPage",
+        "encoding": "utf-8",
+        "dateMarker": {
+          "type": "text",
+          "selector": "#weather-date"
+        },
+        "pdf": {
+          "disabled": true
+        },
+        "pageImage": {
+          "mode": "official-full",
+          "previewSelector": "img#Bantu",
+          "replace": [
+            "_s.jpg",
+            ".jpg"
+          ],
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false,
+        "article": {
+          "title": "#maintitle",
+          "headline": "#pretitle",
+          "subtitle": "#subtitle",
+          "author": "#articleAuthor",
+          "datesource": "#paperShowDate",
+          "contentSelector": "#articleContent",
+          "imagesSelector": "#imgTextBox img"
+        }
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://gzdaily.dayoo.com/pc/html/{YYYY}-{MM}/{DD}/node_1.htm?v=1"
+      }
+    },
+    {
+      "id": "szsb",
+      "name": "深圳商报",
+      "shortName": "深圳商报",
+      "publisher": "深圳报业集团",
+      "region": "广东·深圳",
+      "homepage": "https://szsb.sznews.com/",
+      "accent": "#1d4ed8",
+      "enabled": true,
+      "cloudFetch": false,
+      "adapter": "amuc",
+      "publishDays": [
+        5
+      ],
+      "config": {
+        "baseUrl": "https://szsb.sznews.com",
+        "entry": "/PC/layout/{YYYY}{MM}/{DD}/node_01.html",
+        "pageImage": {
+          "selector": "img[src*='/attachment/images/']",
+          "preferPreview": true,
+          "width": 1400,
+          "quality": 80
+        },
+        "storePdf": false,
+        "article": {
+          "imagesSelector": ".newsimg img"
+        }
+      },
+      "direct": {
+        "mode": "iframe",
+        "entry": "https://szsb.sznews.com/PC/layout/{YYYY}{MM}/{DD}/node_01.html"
+      }
+    },
+    {
       "id": "zzrb",
       "name": "郑州日报",
       "shortName": "郑报",
@@ -284,103 +669,6 @@
       }
     },
     {
-      "id": "jjrb",
-      "name": "经济日报",
-      "shortName": "经日",
-      "publisher": "经济日报社",
-      "region": "全国",
-      "homepage": "http://paper.ce.cn/",
-      "accent": "#b45309",
-      "enabled": true,
-      "cloudFetch": true,
-      "adapter": "amuc",
-      "publishDays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "config": {
-        "baseUrl": "http://paper.ce.cn",
-        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
-        "pageImage": {
-          "width": 1400,
-          "quality": 80
-        },
-        "storePdf": false
-      },
-      "direct": {
-        "mode": "iframe",
-        "entry": "http://paper.ce.cn/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
-        "pages": [
-          "01",
-          "02",
-          "03",
-          "04",
-          "05",
-          "06",
-          "07",
-          "08",
-          "09",
-          "10",
-          "11",
-          "12"
-        ],
-        "nodePattern": "node_{PAGE}.html"
-      }
-    },
-    {
-      "id": "gjsb",
-      "name": "国际商报",
-      "shortName": "国际商报",
-      "publisher": "国际商报社",
-      "region": "全国",
-      "homepage": "https://epa.comnews.cn/",
-      "accent": "#6d28d9",
-      "enabled": true,
-      "cloudFetch": false,
-      "adapter": "amuc",
-      "publishDays": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "config": {
-        "baseUrl": "https://epa.comnews.cn",
-        "entry": "/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
-        "dateOffsets": [
-          1,
-          0
-        ],
-        "pageImage": {
-          "width": 1400,
-          "quality": 80
-        },
-        "storePdf": false
-      },
-      "direct": {
-        "mode": "link",
-        "entry": "https://epa.comnews.cn/pc/layout/{YYYY}{MM}/{DD}/node_01.html",
-        "pages": [
-          "01",
-          "02",
-          "03",
-          "04",
-          "05",
-          "06",
-          "07",
-          "08",
-          "09"
-        ],
-        "nodePattern": "node_{PAGE}.html"
-      }
-    },
-    {
       "id": "nyrb",
       "name": "南阳日报",
       "shortName": "南阳",
@@ -439,39 +727,6 @@
           "A4"
         ],
         "pdf": "http://epaper.01ny.cn/http_rb/page/1/{YYYY}-{MM}/{DD}/{PAGE}/{YYYY}{MM}{DD}{PAGE}_pdf.pdf"
-      }
-    },
-    {
-      "id": "kjrb",
-      "name": "科技日报",
-      "shortName": "科技日报",
-      "publisher": "科技日报社",
-      "region": "全国",
-      "homepage": "https://epaper.stdaily.com/",
-      "accent": "#0e7490",
-      "enabled": true,
-      "cloudFetch": true,
-      "adapter": "stdaily",
-      "publishDays": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "config": {
-        "apiBase": "https://epaper.stdaily.com/stdailynewspaperapi/uv/article",
-        "code": "KJRB",
-        "siteEntry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home",
-        "pageImage": {
-          "width": 1400,
-          "quality": 80
-        },
-        "storePdf": false
-      },
-      "direct": {
-        "mode": "iframe",
-        "entry": "https://epaper.stdaily.com/statics/technology-site/index.html#/home"
       }
     }
   ]

@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { fetchIssue } from '../adapters/founder.js';
 import { fetchIssue as fetchAmuc } from '../adapters/amuc.js';
 import { fetchIssue as fetchStdaily } from '../adapters/stdaily.js';
+import { fetchIssue as fetchXfrb } from '../adapters/xfrb.js';
+import { fetchIssue as fetchBjnews } from '../adapters/bjnews.js';
 import { normalizePageName, parsePageNo, sanitizeContent, toText, extractImages } from '../scripts/lib/text.js';
 import { validateIssue } from '../scripts/validate.js';
 
@@ -30,6 +32,10 @@ describe('text 工具', () => {
     assert.equal(normalizePageName('01版封面'), '01版：封面');
     assert.equal(normalizePageName('第02版：要闻综合'), '02版：要闻综合');
     assert.equal(normalizePageName('A01版：头版'), 'A01版：头版');
+    assert.equal(normalizePageName('01 头版'), '01版：头版');
+    assert.equal(normalizePageName('A1:新闻'), 'A1版：新闻');
+    assert.equal(parsePageNo('01版：头版'), '01');
+    assert.equal(parsePageNo('A1版：新闻'), 'A1');
   });
   test('版面序号提取', () => {
     assert.equal(parsePageNo('01版：封面', 'https://x/page/1/2026-12/28/01/2026122801_pdf.pdf'), '01');
@@ -242,6 +248,66 @@ describe('stdaily 适配器 · 科技日报（kjrb，API 型）', () => {
 
   test('期号日期不符返回 null', async () => {
     const issue = await fetchStdaily(paper, '2026-12-27', { http, log: { warn() {} } });
+    assert.equal(issue, null);
+  });
+});
+
+describe('xfrb 适配器 · 消费日报', () => {
+  const paper = paperOf('xfrb');
+  const http = mockHttp({
+    'Qpaper.html': fixture('xfrb/Qpaper.html'),
+    '78096.html': fixture('xfrb/78096.html'),
+  });
+
+  test('解析版面目录、官方 PDF、缩略图与文章正文', async () => {
+    const issue = await fetchXfrb(paper, '2026-12-29', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 1);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, 'A1');
+    assert.equal(p.name, 'A1版：新闻');
+    assert.match(p.pdfUrl, /\/UploadFiles\/file\/20261229\/.+\.pdf$/);
+    assert.equal(p.imageSource, null); // 走 PDF 渲染
+    assert.match(p.imageFallback, /\/UploadFiles\/image\/20261229\/.+\.jpg$/);
+    const a = issue.articles.find((x) => x.id === '78096');
+    assert.ok(a);
+    assert.equal(a.title, '11月塑料制品出口额同比增长17.6%');
+    assert.equal(a.publishedAt, '2026-12-29');
+    assert.ok(a.contentText.includes('塑料制品出口额104.4亿美元'));
+    assert.ok(!a.contentHtml.includes('pinglun'));
+  });
+
+  test('日期不一致返回 null', async () => {
+    const issue = await fetchXfrb(paper, '2026-12-28', { http, log: { warn() {} } });
+    assert.equal(issue, null);
+  });
+});
+
+describe('bjnews 适配器 · 新京报', () => {
+  const paper = paperOf('bjnews');
+  const http = mockHttp({
+    'data.json': fixture('bjnews/data.json'),
+    '20261229_A01_02_4965_2137569570066534401.html': fixture('bjnews/20261229_A01_02_4965_2137569570066534401.html'),
+  });
+
+  test('解析 data.json 版面、CDN 版面图与文章页正文（跳过转版占位）', async () => {
+    const issue = await fetchBjnews(paper, '2026-12-29', { http, log: { warn() {} } });
+    assert.ok(issue);
+    assert.equal(issue.pages.length, 1);
+    const p = issue.pages[0];
+    assert.equal(p.pageNo, 'A01');
+    assert.equal(p.name, 'A01版：头版');
+    assert.match(p.imageSource, /^https:\/\/epfile\.bjnews\.com\.cn\//);
+    assert.equal(issue.articles.length, 1); // 其余 2 个转版占位（A03·北京 / A04·北京）被跳过
+    const a = issue.articles[0];
+    assert.equal(a.title, '北京至上海首次开行“一站直达”列车');
+    assert.equal(a.publishedAt, '2026-12-29');
+    assert.ok(a.contentText.includes('北京南站'));
+    assert.ok(a.images.length >= 1);
+  });
+
+  test('日期不一致返回 null', async () => {
+    const issue = await fetchBjnews(paper, '2026-12-28', { http, log: { warn() {} } });
     assert.equal(issue, null);
   });
 });

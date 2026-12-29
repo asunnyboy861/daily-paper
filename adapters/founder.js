@@ -46,6 +46,13 @@ function matchDate($, html, cfg, date) {
     const v = ($(dm.selector || 'input[name=activeDate]').attr(dm.attr || 'value') || '').trim();
     return v === date;
   }
+  if (dm.type === 'text') {
+    const v = ($(dm.selector || '').first().text() || '').trim();
+    const [y, m, d] = date.split('-');
+    const cn = (s) => String(Number(s));
+    const cands = [`${y}年${cn(m)}月${cn(d)}日`, `${y}-${m}-${d}`, `${y}${m}/${d}`, `${y}${m}${d}`];
+    return cands.some((s) => v.includes(s));
+  }
   return true;
 }
 
@@ -113,6 +120,7 @@ function discoverPages(first$, firstUrl, cfg) {
 
 function pickPdf($, page, cfg, pageUrl) {
   const pdfCfg = cfg.pdf || {};
+  if (pdfCfg.disabled) return null; // 官方 PDF 链接实际 404 的站点（如广州日报）不展示无效 PDF 链接
   const selector = pdfCfg.selector || 'a[href$=".pdf"]';
 
   // hnsb：在版面目录项内取本版 PDF（按版面名匹配，兼容入口 node_1.htm?v=1 与 node_1846.htm 两种 URL）

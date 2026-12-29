@@ -3,15 +3,18 @@
 > 每日数字报 · 与官方同步 —— 把各报官方电子版整理成干净、快速、移动端友好的在线读报站。
 
 - 线上站点：<https://asunnyboy861.github.io/daily-paper/>
-- 当前接入（8 份）：人民日报（`rmrb`）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、经济日报（`jjrb`）、国际商报（`gjsb`）、南阳日报（`nyrb`）、科技日报（`kjrb`）
-  - 方正电子报系：郑州日报、河南商报、大河报（2023 模板）；南阳日报（老版模板）（`adapters/founder.js`）
-  - 人民网 amucsite freePaper 系：人民日报、经济日报、国际商报（`adapters/amuc.js`）
-  - API 型（SPA + JSON 接口）：科技日报（`adapters/stdaily.js`）
+- 当前接入（14 份，按「国家报纸在前、地方报纸在后」排序）：
+  - 全国：人民日报（`rmrb`）、光明日报（`gmrb`）、经济日报（`jjrb`）、科技日报（`kjrb`）、国际商报（`gjsb`）、文摘报（`wzb`）、消费日报（`xfrb`）
+  - 地方：新京报（`bjnews`，北京）、广州日报（`gzdaily`，广州）、深圳商报（`szsb`，深圳）、郑州日报（`zzrb`）、河南商报（`hnsb`）、大河报（`dhb`）、南阳日报（`nyrb`）
+  - 方正电子报系：郑州日报、河南商报、大河报、南阳日报、广州日报（`adapters/founder.js`）
+  - 人民网/光明网 amucsite freePaper 系：人民日报、经济日报、国际商报、光明日报、文摘报、深圳商报（`adapters/amuc.js`）
+  - API/JSON 型：科技日报（`adapters/stdaily.js`）、新京报（`adapters/bjnews.js`）
+  - 消费日报专用：`adapters/xfrb.js`
 - 架构说明与复刻规范：[TR-20261228在线看报纸操作指南.MD](./TR-20261228在线看报纸操作指南.MD)
 
 ## 特性
 
-- **每日自动同步**：GitHub Actions 每天北京时间 06:00 / 08:00 / 10:00 / 12:00 抓取官方当日页面，校验日期标记与结构后原子替换。
+- **每日自动同步**：GitHub Actions 每天北京时间 06:07 / 08:07 / 10:07 / 12:07 抓取官方当日页面，校验日期标记与结构后原子替换。
 - **只存最新、不累积 PDF**：不存储 PDF（只保留官方 PDF 直链）；每次同步整体替换 `data/latest/<id>/`；`data` 分支用孤儿单提交 force-push，历史恒为 1 个 commit。
 - **与官方一致**：内容 100% 实时取自官方；每篇文章有“官方原文”、每版有“官方 PDF”；官方未出刊/休刊/抓取失败时保留上一期并明确标注状态。
 - **官方原版直连（不依赖本机）**：`/live/<id>/` 页按日期规则构造官方入口、嵌入官方版面（iframe，河南商报/大河报/郑州日报/人民日报/经济日报可用）、列出各版官方大图与官方 PDF 直链；国际商报官方禁止嵌入（SAMEORIGIN），提供各版官方链接。构建在云端每天定时执行，直连页日期自动保持最新。
@@ -25,9 +28,11 @@
 .
 ├─ .github/workflows/sync.yml   # 定时同步 → 校验 → 推送 data 分支 → 构建 → 部署 Pages
 ├─ adapters/
-│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb / dhb / nyrb 共用）
-│  ├─ amuc.js                   # amucsite freePaper 通用适配器（rmrb / jjrb / gjsb 共用）
+│  ├─ founder.js                # 方正电子报通用适配器（zzrb / hnsb / dhb / nyrb / gzdaily 共用）
+│  ├─ amuc.js                   # amucsite freePaper 通用适配器（rmrb / jjrb / gjsb / gmrb / wzb / szsb 共用）
 │  ├─ stdaily.js                # 科技日报 API 适配器（periodTime / editionId / articleId）
+│  ├─ bjnews.js                 # 新京报适配器（data.json + 文章页）
+│  ├─ xfrb.js                   # 消费日报适配器（版面目录 + PDF 渲染）
 │  └─ index.js                  # 适配器注册表
 ├─ scripts/
 │  ├─ sync.js                   # 同步主流程（CLI：--paper --date --force --dry-run）
@@ -68,20 +73,25 @@ npm run publish                                    # 国内网络：同步两报
 | `epa.comnews.cn`（国际商报） | 418（WAF 拦截海外 IP） | `cloudFetch: false`，由**国内本机**抓取 |
 | `epaper.stdaily.com`（科技日报，API + `kjrbdy.stdaily.com` 版面图） | 200（接口与图片均可直连） | `cloudFetch: true`，云端直接抓取 |
 | `epaper.01ny.cn/http_rb`（南阳日报） | 403（WAF 拦截海外 IP） | `cloudFetch: false`，经腾讯云 SCF 国内出口代理抓取 / 官方直连 |
+| `epaper.gmw.cn/gmrb`、`/wzb`（光明日报、文摘报） | 200（版面/文章/图片均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `epaper.bjnews.com.cn`、`epfile.bjnews.com.cn`（新京报） | 200（data.json / 文章 / CDN 版面图均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `gzdaily.dayoo.com`（广州日报） | 200（版面/文章/官方大图均可直连） | `cloudFetch: true`，云端直接抓取 |
+| `dzb.xfrb.com.cn`（消费日报） | 200（版面/文章/PDF 均可直连） | `cloudFetch: true`，云端直接抓取（PDF 渲染版面图） |
+| `szsb.sznews.com`（深圳商报） | 567（WAF 拦截海外 IP） | `cloudFetch: false`，经腾讯云 SCF 国内出口代理抓取 |
 
-**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 4 家站点（hnsb / dhb / nyrb 403、gjsb 418）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**8 报全部云端自动更新，不依赖任何本机**：
+**结论：海外云函数（GitHub Actions / Cloudflare Worker 含 Smart Placement / Supabase Edge Functions）出口均为美国/欧洲 IP，无法抓取被 WAF 按 IP 拦截的 5 家站点（hnsb / dhb / nyrb / gjsb / szsb）。** 最终方案 = 海外能抓的由 GitHub Actions 直连 + 海外抓不了的经**腾讯云 SCF 国内出口代理**抓取，**14 报全部云端自动更新，不依赖任何本机**：
 
 1. **云端抓取（GitHub Actions，每天 06:07/08:07/10:07/12:07 北京时间）**：
-   - `cloudFetch: true`（人民日报、经济日报、郑州日报、科技日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
-   - 其余 4 报（河南商报、大河报、国际商报、南阳日报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
+   - `cloudFetch: true`（人民日报、光明日报、经济日报、科技日报、国际商报、文摘报、消费日报、新京报、广州日报、郑州日报）→ Actions 直接抓取（郑州日报配 `resolveIp` 强制真实 IP）；
+   - 其余 4 报（河南商报、大河报、南阳日报、深圳商报）→ 经腾讯云 SCF 云函数 `dp-cn-fetch`（ap-guangzhou，国内出口）代理抓取；
    - 定时触发双保险：`sync.yml` 的 4 条独立 cron + 腾讯云 SCF 定时触发器 `dp-timer-06/08/10/12`（北京时间，函数内调 GitHub `workflow_dispatch`，令牌存 SCF 环境变量 `GH_TOKEN`）；配置脚本 `scripts/setup-scf.js`（workflow `setup-scf.yml`）；
    - 抓取后校验 → 推送 `data` 分支 → 构建 → 部署 Pages。首页等页面全部按北京时间（`Asia/Shanghai`）静态生成；`dist/version.json` + `dist/sw.js`（Service Worker）让每次访问都绕过 GitHub Pages 的 10 分钟 HTML 缓存，旧标签页发现新构建也会自动刷新。
-   - 空间清理：`data` 分支每次孤儿单提交强推（仅最新一期，约 36MB）；每次同步结束自动清理临时/下线目录；Pages artifact 保留 1 天且每次部署后只保留最新 1 个（545MB → 37MB）。
-2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 4 个源站域名）：
+   - 空间清理：`data` 分支每次孤儿单提交强推（仅最新一期，14 报约 74MB）；每次同步结束自动清理临时/下线目录；Pages artifact 保留 1 天且每次部署后只保留最新 1 个。
+2. **腾讯云 SCF 抓取代理**（`tencent/scf/index.js`，Node.js 18，零依赖，仅允许 5 个源站域名）：
    - 调用方式：`scripts/lib/tencent.js` 用 TC3-HMAC-SHA256 签名调用 SCF `Invoke`，`ClientContext` 传原始 JSON `{url, as}`；函数返回 `{ok, status, contentType, body|bodyBase64}`；
    - `scripts/lib/http.js` 在 `CN_PROXY=true` 且 host 命中白名单时自动走 SCF，其余照旧直连；
    - 鉴权：专用子用户 `dp-sync`（仅附加 `QcloudSCFFullAccess` 策略），密钥存 GitHub Secrets `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` / `TENCENT_REGION` / `TENCENT_FUNCTION`；一次性使用的主账号密钥已删除。
-3. **官方原版直连页 `/live/<id>/`（全部 8 报）**：按日期规则构造官方入口、iframe 嵌入官方版面、各版官方大图/PDF 直链，作为实时兜底与官方核对入口。
+3. **官方原版直连页 `/live/<id>/`（全部 14 报）**：按日期规则构造官方入口、iframe 嵌入官方版面、各版官方大图/PDF 直链，作为实时兜底与官方核对入口。
 4. **本机 `npm run publish`（可选，非必需）**：手动运行可提前抓取并推送，不运行也不影响每日更新。
 
 ## 新增一份报纸
