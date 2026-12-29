@@ -21,6 +21,7 @@ function parsePayload(event, context) {
   }
   if (event && event.queryStringParameters && event.queryStringParameters.url) return { url: event.queryStringParameters.url };
   if (event && event.queryString && event.queryString.url) return { url: event.queryString.url };
+  if (event && typeof event === 'object' && (event.url || event.action)) return event;
   return {};
 }
 
