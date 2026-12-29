@@ -2,7 +2,12 @@ name: sync-and-deploy
 
 on:
   schedule:
-    - cron: '0 22,0,2,4 * * *'   # UTC → 北京时间 06:00 / 08:00 / 10:00 / 12:00
+    # 每条独立 cron（避免逗号列表不触发）；错开整点以降低 GitHub 调度高峰延迟
+    - cron: '7 22 * * *'   # 北京时间 06:07
+    - cron: '7 0 * * *'    # 北京时间 08:07
+    - cron: '7 2 * * *'    # 北京时间 10:07
+    - cron: '7 4 * * *'    # 北京时间 12:07
+    - cron: '41 0 * * *'   # TEMP: 验证 schedule 触发，验证后删除
   workflow_dispatch:
     inputs:
       force:

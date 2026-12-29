@@ -127,4 +127,36 @@
       else if (e.key === '0') reset();
     });
   }
+
+  // 站点新鲜度：若云端已发布更新的构建（例如次日新报纸），自动刷新当前页一次
+  const curBuild = window.__BUILD_ID__;
+  const versionUrl = window.__VERSION_URL__;
+  if (curBuild && versionUrl && window.fetch) {
+    const KEY = 'dp-fresh';
+    let busy = false;
+    const checkFresh = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const r = await fetch(`${versionUrl}?ts=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const v = await r.json();
+        if (!v || !v.buildId || v.buildId === curBuild) return;
+        // 同一新构建只自动刷新一次，避免 CDN/浏览器缓存不一致造成循环
+        try {
+          if (sessionStorage.getItem(KEY) === v.buildId) return;
+          sessionStorage.setItem(KEY, v.buildId);
+        } catch { /* 隐私模式忽略 */ }
+        const u = new URL(location.href);
+        u.searchParams.set('_v', v.buildId);
+        location.replace(u.toString());
+      } catch { /* 网络失败忽略 */ } finally {
+        busy = false;
+      }
+    };
+    checkFresh();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkFresh();
+    });
+  }
 })();

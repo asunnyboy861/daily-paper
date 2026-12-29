@@ -145,7 +145,7 @@ ${ogImg}
 <meta name="twitter:description" content="${esc(description)}">
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${BUILD_ID}">
 ${ld}
-<script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};</script>
+<script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};window.__VERSION_URL__=${JSON.stringify(url('version.json'))};</script>
 </head>
 <body class="${bodyClass}">
 ${header(active)}
@@ -727,6 +727,9 @@ await writeFile('404.html', render404());
 
 // robots.txt
 await writeFile('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('sitemap.xml')}\n`);
+
+// version.json：供前端检测站点是否有新构建（旧缓存页自动刷新到当日版本）
+await writeFile('version.json', JSON.stringify({ buildId: BUILD_ID, date: todayCST(), generatedAt: BUILD_TIME.toISOString() }));
 
 // sitemap.xml
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
