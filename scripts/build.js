@@ -432,12 +432,12 @@ function renderArticle(e, issue, a, prev, next) {
     ? `<p class="image-only-note">本篇为图片版文章，完整内容请查看上方配图、<a href="${pageAnchor}">版面图</a>或<a href="${esc(a.url)}" target="_blank" rel="noopener">官方原文</a>。</p>`
     : '';
 
-  const prevHtml = prev
-    ? `<a class="prev" href="${url(`paper/${e.id}/a/${prev.id}.html`)}"><span class="an-label">上一篇</span><span class="an-title">${esc(prev.title)}</span></a>`
-    : '<span></span>';
-  const nextHtml = next
-    ? `<a class="next" href="${url(`paper/${e.id}/a/${next.id}.html`)}"><span class="an-label">下一篇</span><span class="an-title">${esc(next.title)}</span></a>`
-    : '<span></span>';
+  const navLink = (cls, label, item) => `<a class="${cls}" href="${url(`paper/${e.id}/a/${item.id}.html`)}"><span class="an-label">${label}</span><span class="an-title">${esc(item.title)}</span></a>`;
+  const navHtml = [
+    prev ? navLink('prev', '← 上一篇', prev) : '',
+    next ? navLink('next', '下一篇 →', next) : '',
+  ].join('');
+  const navBlock = navHtml ? `<nav class="article-nav" aria-label="上下篇">${navHtml}</nav>` : '';
 
   // 本版其他文章：增强站内内链与主题相关性（利于搜索引擎抓取）
   const pageArticles = (page?.articleIds || []).map((id) => issue.articles.find((x) => x.id === id)).filter(Boolean);
@@ -528,7 +528,7 @@ function renderArticle(e, issue, a, prev, next) {
       ${page?.pdfUrl ? `<a class="btn btn-ghost" href="${esc(page.pdfUrl)}" target="_blank" rel="noopener">查看本版 PDF</a>` : ''}
     </footer>
     ${relatedHtml}
-    <nav class="article-nav" aria-label="上下篇">${prevHtml}${nextHtml}</nav>
+    ${navBlock}
   </article>
 </div>`;
 
