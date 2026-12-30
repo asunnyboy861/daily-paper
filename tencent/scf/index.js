@@ -8,7 +8,7 @@ const http = require('http');
 const { URL } = require('url');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-const ALLOWED = ['newpaper.dahe.cn', 'epa.comnews.cn', 'epaper.01ny.cn', 'www.dahe.cn', 'szsb.sznews.com', 'paper.cnstock.com', 'oss.cnstock.com'];
+const ALLOWED = ['newpaper.dahe.cn', 'epa.comnews.cn', 'epaper.01ny.cn', 'www.dahe.cn', 'szsb.sznews.com', 'paper.cnstock.com', 'oss.cnstock.com', 'epaper.bjnews.com.cn', 'epfile.bjnews.com.cn'];
 
 function parsePayload(event, context) {
   const raw = (event && (event.ClientContext || event.clientContext))

@@ -4,7 +4,9 @@ on:
   schedule:
     # 每条独立 cron（避免逗号列表不触发）；错开整点以降低 GitHub 调度高峰延迟
     - cron: '7 22 * * *'   # 北京时间 06:07
+    - cron: '7 23 * * *'   # 北京时间 07:07
     - cron: '7 0 * * *'    # 北京时间 08:07
+    - cron: '7 1 * * *'    # 北京时间 09:07
     - cron: '7 2 * * *'    # 北京时间 10:07
     - cron: '7 4 * * *'    # 北京时间 12:07
   workflow_dispatch:
@@ -130,9 +132,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh issue create --title "同步失败 $(date -u +%F)" \
-            --body "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            || true
+          TITLE="同步失败 $(date -u +%F)"
+          if ! gh issue list --state open --search "$TITLE in:title" --json title --jq '.[].title' | grep -Fxq "$TITLE"; then
+            gh issue create --title "$TITLE" \
+              --body "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              || true
+          fi
 
       - name: Mark run failed if sync had errors
         if: steps.sync.outcome == 'failure'

@@ -61,7 +61,9 @@ await waitActive();
 // 3) 定时触发器：SCF timer cron 为 7 段（秒 分 时 日 月 星期 年），时区 UTC+8
 const crons = [
   ['dp-timer-06', '0 7 6 * * * *'],
+  ['dp-timer-07', '0 7 7 * * * *'],
   ['dp-timer-08', '0 7 8 * * * *'],
+  ['dp-timer-09', '0 7 9 * * * *'],
   ['dp-timer-10', '0 7 10 * * * *'],
   ['dp-timer-12', '0 7 12 * * * *'],
 ];

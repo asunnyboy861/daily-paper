@@ -11,7 +11,7 @@ import { invokeScf } from './tencent.js';
 
 // 国内云函数代理：海外 Runner 无法直连的源站（WAF 按 IP 拦截），在 CN_PROXY=true 时经腾讯云 SCF 国内出口抓取
 const CN_PROXY_HOSTS = new Set(
-  (process.env.CN_PROXY_HOSTS || 'newpaper.dahe.cn,epa.comnews.cn,epaper.01ny.cn,www.dahe.cn,szsb.sznews.com,paper.cnstock.com,oss.cnstock.com')
+  (process.env.CN_PROXY_HOSTS || 'newpaper.dahe.cn,epa.comnews.cn,epaper.01ny.cn,www.dahe.cn,szsb.sznews.com,paper.cnstock.com,oss.cnstock.com,epaper.bjnews.com.cn,epfile.bjnews.com.cn')
     .split(',').map((s) => s.trim()).filter(Boolean),
 );
 const cnProxyEnabled = () => process.env.CN_PROXY === 'true';
@@ -60,7 +60,7 @@ function limiterFor(url) {
   return limiters.get(host);
 }
 
-async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, headers = {}, method = 'GET', json = undefined } = {}) {
+async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, headers = {}, method = 'GET', json = undefined, redirect = 'follow' } = {}) {
   const hostname = new URL(url).hostname;
   const ip = resolveMap.get(hostname);
   const dispatcher = ip ? agentFor(hostname, ip) : undefined;
@@ -95,10 +95,14 @@ async function request(url, { as = 'text', timeoutMs = 20000, retries = 2, heade
         headers: { 'User-Agent': UA, Accept: '*/*', ...headers },
         ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
         signal: ctrl.signal,
-        redirect: 'follow',
+        redirect,
         ...(dispatcher ? { dispatcher } : {}),
       });
       clearTimeout(timer);
+      // 手动重定向模式：把 3xx 与 Location 原样返回（用于识别「未出刊被重定向到旧日期」等场景）
+      if (redirect === 'manual' && res.status >= 300 && res.status < 400) {
+        return { status: res.status, location: res.headers.get('location') || '', text: '', buffer: Buffer.alloc(0) };
+      }
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
       const buffer = Buffer.from(await res.arrayBuffer());

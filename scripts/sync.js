@@ -227,9 +227,19 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
     }
   } catch (e) {
     console.error(`[${paper.id}] 同步失败: ${e.message}`);
-    hadError = true;
-    indexPapers.push(await indexEntry(paper, existing, 'error', '同步失败，展示上一期；我们正在重试'));
-    report.push({ id: paper.id, status: 'error', error: e.message });
+    // 12:00 前视为暂时性异常（源站尚未发布/网络抖动），标记 pending 由后续定时任务重试，不阻断整次部署与告警
+    const late = nowHM() >= '12:00';
+    const tolerate = paper.config?.tolerateMissing === true;
+    if (late && !tolerate) {
+      hadError = true;
+      indexPapers.push(await indexEntry(paper, existing, 'error', '同步失败，展示上一期；我们正在重试'));
+      report.push({ id: paper.id, status: 'error', error: e.message });
+    } else {
+      const msg = `今日尚未更新，先看上一期 ${existing?.date || '—'}`;
+      log(`pending（抓取异常，稍后重试）：${e.message}`);
+      indexPapers.push(await indexEntry(paper, existing, 'pending', msg));
+      report.push({ id: paper.id, status: 'pending', error: e.message });
+    }
   }
 }
 

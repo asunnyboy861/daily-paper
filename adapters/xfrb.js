@@ -72,9 +72,23 @@ async function fetchArticle(link, page, ctx) {
 export async function fetchIssue(paper, date, ctx) {
   const cfg = paper.config || {};
   const entryUrl = absUrl(fill(cfg.entry || '/Html/{YYYY-MM-DD}/Qpaper.html', date), cfg.baseUrl);
-  const entryRes = await ctx.http.get(entryUrl);
-  if (!entryRes || !entryRes.text || /Page Not Found|404 Not Found/i.test(entryRes.text.slice(0, 300))) return null;
-  const entryHtml = entryRes.text;
+  const entryRes = await ctx.http.get(entryUrl, { redirect: 'manual' });
+  if (!entryRes) return null;
+  let entryHtml = entryRes.text || '';
+  if (entryRes.status >= 300 && entryRes.status < 400) {
+    const loc = String(entryRes.location || '');
+    // 目标日期尚未出刊时，源站会 302 到 ./Html/<最新一期日期>/Qpaper.html（相对路径会导致跟随死循环），直接视为未发布
+    const lm = loc.match(/\/Html\/(\d{4}-\d{2}-\d{2})\//i);
+    if (lm && lm[1] !== date) {
+      ctx.log?.warn?.(`[${paper.id}] 官网当日尚未出刊（重定向到 ${lm[1]} 期）`);
+      return null;
+    }
+    if (!loc) return null;
+    const r2 = await ctx.http.get(absUrl(loc, entryUrl));
+    if (!r2 || !r2.text) return null;
+    entryHtml = r2.text;
+  }
+  if (!entryHtml || /Page Not Found|404 Not Found/i.test(entryHtml.slice(0, 300))) return null;
   const entry$ = cheerio.load(entryHtml);
 
   // 日期校验（页面标题/#publishdate 含目标日期，防止旧期冒充）

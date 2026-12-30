@@ -471,7 +471,7 @@
       "homepage": "https://epaper.bjnews.com.cn/",
       "accent": "#dc2626",
       "enabled": true,
-      "cloudFetch": true,
+      "cloudFetch": false,
       "adapter": "bjnews",
       "publishDays": [
         1,

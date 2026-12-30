@@ -167,7 +167,7 @@
       if (document.visibilityState === 'visible') checkFresh();
     });
     window.addEventListener('pageshow', (e) => { if (e.persisted) checkFresh(); });
-    setInterval(() => { if (document.visibilityState === 'visible') checkFresh(); }, 5 * 60 * 1000);
+    setInterval(() => { if (document.visibilityState === 'visible') checkFresh(); }, 60 * 1000);
   }
 
   // Service Worker：让每次页面导航都绕过浏览器/CDN 的 10 分钟缓存，直接拿到最新构建
