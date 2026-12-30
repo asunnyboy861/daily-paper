@@ -114,7 +114,7 @@ function lightbox() {
 </div>`;
 }
 
-function layout({ title, description, keywords, canonical, ogImage = '', ogType = 'website', jsonLd = [], bodyClass = '', active = '', body = '' }) {
+function layout({ title, description, keywords, canonical, ogImage = '', ogType = 'website', jsonLd = [], bodyClass = '', active = '', body = '', robots = 'index,follow,max-image-preview:large', extraMeta = '' }) {
   const ld = jsonLd.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
   const ogImg = ogImage
     ? `<meta property="og:image" content="${esc(ogImage)}">\n<meta property="og:image:alt" content="${esc(title)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${esc(ogImage)}">`
@@ -124,15 +124,22 @@ function layout({ title, description, keywords, canonical, ogImage = '', ogType 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="renderer" content="webkit">
+<meta name="force-rendering" content="webkit">
+<meta name="applicable-device" content="pc,mobile">
+<meta name="format-detection" content="telephone=no">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="keywords" content="${esc(keywords)}">
-<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="robots" content="${esc(robots)}">
 <meta name="author" content="${esc(SITE_NAME)}">
 <meta name="theme-color" content="#b3261e">
 <link rel="canonical" href="${esc(canonical)}">
+<link rel="alternate" hreflang="zh-CN" href="${esc(canonical)}">
 <link rel="icon" href="${url('assets/icon.svg')}" type="image/svg+xml">
 <link rel="manifest" href="${url('manifest.webmanifest')}">
+<link rel="sitemap" type="application/xml" title="Sitemap" href="${url('sitemap.xml')}">
 <link rel="alternate" type="application/rss+xml" title="${esc(SITE_NAME)} · 最新文章" href="${url('feed.xml')}">
 <meta property="og:site_name" content="${esc(SITE_NAME)} DailyPaper">
 <meta property="og:locale" content="zh_CN">
@@ -143,6 +150,7 @@ function layout({ title, description, keywords, canonical, ogImage = '', ogType 
 ${ogImg}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
+${extraMeta}
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${BUILD_ID}">
 ${ld}
 <script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};window.__VERSION_URL__=${JSON.stringify(url('version.json'))};window.__SW_URL__=${JSON.stringify(url('sw.js'))};</script>
@@ -165,11 +173,14 @@ ${lightbox()}
 function renderHome() {
   const today = todayCST();
   const names = entries.map((e) => e.name);
-  const title = `${SITE_NAME} DailyPaper · 今日报纸在线看｜${names.map((n) => `${n}电子版`).join('、')}每日同步`;
-  const description = `${SITE_NAME} DailyPaper 每日自动同步${names.join('、')}官方电子版：提供当日高清版面图、全部文章在线阅读与官方PDF直达。仅保留最新一期，不存储PDF，无广告，移动端友好。`;
+  const topNames = names.slice(0, 3).join('、');
+  const title = `今日报纸电子版在线看_${topNames}等${names.length}份报纸数字报｜${SITE_NAME}`;
+  const description = `${SITE_NAME}DailyPaper每日自动同步${topNames}等${names.length}份报纸电子版：今日数字报高清版面图、全部文章在线阅读、官方PDF直达，手机电脑均可看，仅保留最新一期。`;
   const keywords = [
+    '今日报纸电子版', '在线看报纸', '报纸电子版在线看', '今日数字报', '数字报', '电子报', '电子报大全', '在线读报',
+    '国家报纸电子版', '地方报纸电子版', '河南报纸电子版', '郑州报纸电子版',
     ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`),
-    '今日报纸', '在线看报纸', '电子报', '数字报', '电子报大全', '报纸电子版', '今日版面', '河南报纸', '郑州报纸', '在线读报', SITE_NAME, 'DailyPaper',
+    SITE_NAME, 'DailyPaper',
   ].join(',');
 
   const cards = entries.map((e) => {
@@ -230,15 +241,22 @@ function renderHome() {
     },
   ];
 
+  const seoLinks = entries.map((e) => `<a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a>`).join('');
   const body = `<div class="wrap">
   <section class="hero">
     <span class="hero-date">${esc(cnDate(today))} ${esc(new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' }).format(BUILD_TIME))}</span>
-    <h1>今日报纸，在线看</h1>
+    <h1>今日报纸电子版，在线看</h1>
     <p>每日自动同步 ${names.map((n) => `<strong>${esc(n)}</strong>`).join('、')} 官方电子版：高清版面、全部文章、官方 PDF 直达。</p>
     <p class="hero-note">每天北京时间 06:00–12:00 多次同步 · 仅保留最新一期 · 不存储 PDF · 与官方内容一致</p>
   </section>
-  <section class="cards" aria-label="报纸列表">
+  <section class="cards" aria-label="今日报纸电子版列表">
 ${cards}
+  </section>
+  <section class="seo-block" aria-label="今日报纸电子版大全">
+    <h2>今日报纸电子版大全（${entries.length}份，每日更新）</h2>
+    <p>${esc(SITE_NAME)}DailyPaper 是一个每日自动更新的在线看报纸网站，同步 ${esc(names.join('、'))} 等 ${entries.length} 份报纸的官方电子版/数字报，提供今日高清版面图、全部文章文字阅读、原版 PDF 直达链接，支持手机与电脑访问。</p>
+    <div class="seo-links">${seoLinks}</div>
+    <p class="seo-tip">常用搜索：今日报纸电子版、在线看报纸、${esc(names.map((n) => `${n}电子版`).join('、'))}。</p>
   </section>
 </div>`;
 
@@ -258,7 +276,7 @@ function renderPaper(e) {
     const title = `${e.name}电子版_今日数字报在线阅读｜${SITE_NAME}`;
     const liveBtn = p.direct ? `<p><a class="btn btn-primary" href="${url(`live/${e.id}/`)}">打开官方原版直连（实时）</a></p>` : '';
     const body = `<div class="wrap"><nav class="crumbs"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
-    <div class="paper-masthead" style="--accent:${esc(accent)}"><h1>${esc(e.name)}</h1></div>
+    <div class="paper-masthead" style="--accent:${esc(accent)}"><h1>${esc(e.name)}电子版</h1></div>
     <p class="notice">尚未同步到${esc(e.name)}的内容，请稍后再来。${liveBtn}</p></div>`;
     return layout({ title, description: `${e.name}电子版尚未同步。`, keywords: `${e.name}电子版,${e.name}数字报,在线看报纸`, canonical: paperUrl, active: e.id, body, jsonLd: [] });
   }
@@ -266,11 +284,11 @@ function renderPaper(e) {
   const st = STATUS[e.status] || STATUS.pending;
   const pageNames = issue.pages.map((pg) => pg.name);
   const title = `${e.name}电子版_${cnDate(issue.date)}今日数字报在线阅读（${issue.pageCount}版）｜${SITE_NAME}`;
-  const description = `${e.name}${cnDate(issue.date)}（${issue.weekday}）电子版，共${issue.pageCount}版：${pageNames.slice(0, 8).join('、')}。在线阅读当日全部${issue.articleCount}篇文章、高清版面图与官方PDF。`;
+  const description = truncate(`${e.name}${cnDate(issue.date)}（${issue.weekday}）电子版/数字报，共${issue.pageCount}版：${pageNames.slice(0, 6).join('、')}。在线阅读今日全部${issue.articleCount}篇文章、高清版面图与官方PDF。`, 118);
   const keywords = [
-    `${e.name}电子版`, `${e.name}数字报`, `${e.name}今日版面`, `${e.name}在线阅读`, `${e.name}电子报`,
-    `${e.name}${cnDate(issue.date)}`, `${p.shortName || ''}电子版`, '今日报纸', '在线看报纸', '电子报', '数字报',
-    `${p.region || ''}报纸`, ...pageNames,
+    `${e.name}电子版`, `${e.name}数字报`, `${e.name}电子报`, `${e.name}今日版面`, `${e.name}在线阅读`, `${e.name}PDF`,
+    `${e.name}${cnDate(issue.date)}`, `${p.shortName || ''}电子版`, p.publisher || '',
+    '今日报纸', '在线看报纸', '电子报', '数字报', `${p.region || ''}报纸`, ...pageNames,
   ].filter(Boolean).join(',');
   const ogImage = e.cover ? abs(e.cover) : '';
 
@@ -344,7 +362,7 @@ function renderPaper(e) {
   const body = `<div class="wrap" style="--accent:${esc(accent)}">
   <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
   <header class="paper-masthead">
-    <h1>${esc(e.name)}</h1>
+    <h1>${esc(e.name)}电子版</h1>
     <div class="paper-sub">
       <span>${esc(cnDate(issue.date))} ${esc(issue.weekday || '')}</span><span class="dot"></span>
       <span>共 ${issue.pageCount} 版</span><span class="dot"></span>
@@ -392,11 +410,11 @@ function renderArticle(e, issue, a, prev, next) {
   const page = issue.pages.find((pg) => pg.pageNo === a.pageNo);
   const pageImageAbs = page?.image ? abs(`data/latest/${e.id}/${page.image}`) : '';
 
-  const title = `${a.title}_${e.name}电子版_${cnDate(issue.date)}｜${SITE_NAME}`;
-  const description = truncate(a.summary || a.headline || a.contentText || `${e.name}${cnDate(issue.date)}${a.pageName}文章`, 120);
+  const title = `${a.title}_${e.name}电子版｜${SITE_NAME}`;
+  const description = truncate(a.summary || a.headline || a.contentText || `${e.name}${cnDate(issue.date)}${a.pageName}文章`, 110);
   const keywords = [
     a.title, e.name, `${e.name}电子版`, `${e.name}数字报`, `${e.name}${cnDate(issue.date)}`,
-    a.pageName, p.region || '', '今日报纸', '在线阅读',
+    a.pageName, p.region || '', p.publisher || '', '今日报纸', '在线阅读', '电子报',
   ].filter(Boolean).join(',');
   const ogImage = a.images?.[0] || pageImageAbs || (e.cover ? abs(e.cover) : '');
 
@@ -420,6 +438,23 @@ function renderArticle(e, issue, a, prev, next) {
   const nextHtml = next
     ? `<a class="next" href="${url(`paper/${e.id}/a/${next.id}.html`)}"><span class="an-label">下一篇</span><span class="an-title">${esc(next.title)}</span></a>`
     : '<span></span>';
+
+  // 本版其他文章：增强站内内链与主题相关性（利于搜索引擎抓取）
+  const pageArticles = (page?.articleIds || []).map((id) => issue.articles.find((x) => x.id === id)).filter(Boolean);
+  const related = pageArticles.filter((x) => x.id !== a.id).slice(0, 8);
+  const relatedHtml = related.length
+    ? `<section class="related-articles" aria-label="本版其他文章">
+      <h2>${esc(a.pageName)} 其他文章</h2>
+      <ul class="article-list">${related.map((x) => `<li><a class="al-title" href="${url(`paper/${e.id}/a/${x.id}.html`)}">${esc(x.title)}</a></li>`).join('')}</ul>
+    </section>`
+    : '';
+
+  const extraMeta = [
+    `<meta property="article:published_time" content="${esc(a.publishedAt || issue.date)}">`,
+    `<meta property="article:section" content="${esc(a.pageName)}">`,
+    p.publisher ? `<meta property="article:author" content="${esc(p.publisher)}">` : '',
+    `<meta name="publishdate" content="${esc(a.publishedAt || issue.date)}">`,
+  ].filter(Boolean).join('\n');
 
   const articleLd = {
     '@context': 'https://schema.org',
@@ -492,12 +527,13 @@ function renderArticle(e, issue, a, prev, next) {
       <a class="btn btn-ghost" href="${esc(a.url)}" target="_blank" rel="noopener">查看官方原文</a>
       ${page?.pdfUrl ? `<a class="btn btn-ghost" href="${esc(page.pdfUrl)}" target="_blank" rel="noopener">查看本版 PDF</a>` : ''}
     </footer>
+    ${relatedHtml}
     <nav class="article-nav" aria-label="上下篇">${prevHtml}${nextHtml}</nav>
   </article>
 </div>`;
 
   return layout({
-    title, description, keywords, canonical: articleUrl, ogImage, ogType: 'article', jsonLd, active: e.id, body, bodyClass: 'page-article',
+    title, description, keywords, canonical: articleUrl, ogImage, ogType: 'article', jsonLd, active: e.id, body, bodyClass: 'page-article', extraMeta,
   });
 }
 
@@ -606,12 +642,16 @@ function renderLive(e) {
 
 // ============ 关于页 ============
 function renderAbout() {
-  const title = `关于${SITE_NAME}｜数据来源、同步机制与版权声明｜每日数字报`;
-  const description = `${SITE_NAME} DailyPaper 说明：数据实时同步自各报官方电子版，每日北京时间 06:00–12:00 多次自动更新，仅保留最新一期、不存储 PDF，提供版面图、文章在线阅读与官方原文链接。`;
-  const keywords = `${SITE_NAME},DailyPaper,关于今报,在线看报纸,电子报,数字报,报纸电子版,郑州日报电子版,河南商报电子版,版权声明,数据来源`;
+  const title = `关于${SITE_NAME}｜今日报纸电子版在线看·数据来源与版权声明`;
+  const description = `${SITE_NAME}DailyPaper：每日自动同步${entries.slice(0, 3).map((e) => e.name).join('、')}等${entries.length}份报纸电子版/数字报，仅保留最新一期、不存储PDF，提供高清版面图、文章在线阅读与官方原文链接。`;
+  const keywords = [
+    SITE_NAME, 'DailyPaper', '关于今报', '今日报纸电子版', '在线看报纸', '电子报', '数字报', '报纸电子版',
+    ...entries.map((e) => `${e.name}电子版`), '版权声明', '数据来源',
+  ].join(',');
   const faqs = [
     ['今报的数据从哪里来？', `所有版面与文章均在每次同步时实时抓取自各报官方电子版（${entries.map((e) => e.name).join('、')}），并校验官方页面日期标记；内容版权归原报社所有，本站不做二次创作。`],
-    ['多久更新一次？', '每天北京时间 06:00、08:00、10:00、12:00 自动同步；当日已同步成功则跳过。官方出刊后最迟在下一个同步窗口内可见。'],
+    ['今报可以看哪些报纸的电子版？', `目前支持${entries.map((e) => `${e.name}电子版`).join('、')}，共${entries.length}份报纸的今日数字报在线阅读与高清版面图。`],
+    ['多久更新一次？', '每天北京时间 06:07、07:07、08:07、09:07、10:07、12:07 自动同步；当日已同步成功则跳过。官方出刊后最迟在下一个同步窗口内可见。'],
     ['为什么有时显示的是上一期？', '官方尚未出刊、休刊（如部分报纸周末休刊）或抓取失败时，本站会保留最新一期并明确标注状态，不会用旧内容冒充新刊。'],
     ['网站存储 PDF 吗？会不会占空间？', '不存储。本站只保存最新一期的文章正文数据与转码后的版面图，PDF 仅保留官方直链；每次同步整体替换，不累积历史。'],
     ['版面图为什么和官方略有差异？', '郑州日报版面图由官方 PDF 渲染转码为 WebP，河南商报使用官方大图转码为 WebP，便于移动端快速加载；如需原版请点击“官方 PDF”。'],
@@ -648,7 +688,7 @@ function renderAbout() {
   <div class="paper-links">${paperLinks}</div>
   <h2>同步机制</h2>
   <ul>
-    <li>每天北京时间 06:00 / 08:00 / 10:00 / 12:00 自动抓取官方当日页面，实时校验日期标记与结构；</li>
+    <li>每天北京时间 06:07 / 07:07 / 08:07 / 09:07 / 10:07 / 12:07 自动抓取官方当日页面，实时校验日期标记与结构；</li>
     <li>仅保留最新一期：每次同步整体替换，不累积历史、不存储 PDF（只保存官方 PDF 直链）；</li>
     <li>官方未出刊 / 休刊 / 抓取失败时保留上一期，并在页面标注“今日尚未发布 / 今日休刊 / 同步失败”；</li>
     <li>每篇文章均提供“官方原文”链接，每版均提供“官方 PDF”链接，可随时回到官方核对。</li>
@@ -672,7 +712,7 @@ function render404() {
   <p><a class="btn btn-primary" href="${url('')}">回到首页看今日报纸</a></p>
 </div></div>`;
   return layout({
-    title: `页面不存在｜${SITE_NAME}`, description: '页面不存在', keywords: SITE_NAME, canonical: abs('404.html'), body, jsonLd: [],
+    title: `页面不存在｜${SITE_NAME}`, description: '页面不存在', keywords: SITE_NAME, canonical: abs('404.html'), body, jsonLd: [], robots: 'noindex,follow',
   });
 }
 
@@ -725,16 +765,47 @@ for (const e of entries) {
 await writeFile('about/index.html', renderAbout());
 await writeFile('404.html', render404());
 
-// robots.txt
-await writeFile('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('sitemap.xml')}\n`);
+// robots.txt：显式欢迎国内主流搜索引擎（百度/搜狗/360/神马/头条/必应/谷歌）
+await writeFile('robots.txt', `User-agent: Baiduspider
+Allow: /
+
+User-agent: Baiduspider-mobile
+Allow: /
+
+User-agent: Sogou web spider
+Allow: /
+
+User-agent: 360Spider
+Allow: /
+
+User-agent: HaosouSpider
+Allow: /
+
+User-agent: YisouSpider
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: ${abs('sitemap.xml')}
+`);
 
 // version.json：供前端检测站点是否有新构建（旧缓存页自动刷新到当日版本）
 await writeFile('version.json', JSON.stringify({ buildId: BUILD_ID, date: todayCST(), generatedAt: BUILD_TIME.toISOString() }));
 
-// sitemap.xml
+// sitemap.xml：附百度移动适配声明（mobile:mobile），对国内搜索引擎更友好
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${esc(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:mobile="http://www.baidu.com/schemas/sitemap-mobile/1/">
+${sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${esc(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n    <mobile:mobile type="pc,mobile"/>\n  </url>`).join('\n')}
 </urlset>
 `;
 await writeFile('sitemap.xml', sitemap);
