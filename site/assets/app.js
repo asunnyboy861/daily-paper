@@ -61,18 +61,60 @@
     toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
 
-  // 灯箱：点击版面图放大，支持滚轮/按钮缩放、拖动、Esc 关闭
+  // 灯箱：点击版面图放大，支持手机双指捏合 / 双击缩放、单指拖动，电脑滚轮 / 双击缩放、鼠标拖动，按钮与键盘
   const lb = document.getElementById('lightbox');
   if (lb) {
     const img = lb.querySelector('img');
     const cap = lb.querySelector('.lightbox-cap');
-    let scale = 1; let tx = 0; let ty = 0; let dragging = false; let sx = 0; let sy = 0;
-    const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
+    const MIN_SCALE = 1;
+    const MAX_SCALE = 6;
+    let scale = 1; let tx = 0; let ty = 0;
+    const pointers = new Map();
+    let gesture = null;
+    let lastTapAt = 0; let lastTapX = 0; let lastTapY = 0; let lastTouchAt = 0;
+
+    const viewport = () => ({ w: lb.clientWidth || window.innerWidth, h: lb.clientHeight || window.innerHeight });
+    const clampScale = (s) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+    const clampPan = () => {
+      const vp = viewport();
+      const w = img.offsetWidth * scale;
+      const h = img.offsetHeight * scale;
+      const maxX = Math.max(0, (w - vp.w) / 2);
+      const maxY = Math.max(0, (h - vp.h) / 2);
+      tx = Math.min(maxX, Math.max(-maxX, tx));
+      ty = Math.min(maxY, Math.max(-maxY, ty));
+    };
+    const apply = () => { img.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`; };
     const reset = () => { scale = 1; tx = 0; ty = 0; apply(); };
+    // 以屏幕某点为锚点缩放（滚轮 / 双指 / 双击都围绕该点，阅读小字时不会跳走）
+    const zoomAt = (clientX, clientY, factor) => {
+      const next = clampScale(scale * factor);
+      if (next === scale) return;
+      const vp = viewport();
+      const cx = vp.w / 2;
+      const cy = vp.h / 2;
+      const ratio = next / scale;
+      tx -= (clientX - cx - tx) * (ratio - 1);
+      ty -= (clientY - cy - ty) * (ratio - 1);
+      scale = next;
+      clampPan();
+      apply();
+    };
+    const zoomCenter = (factor) => {
+      const vp = viewport();
+      zoomAt(vp.w / 2, vp.h / 2, factor);
+    };
+    const toggleZoomAt = (clientX, clientY) => {
+      if (scale > 1.05) { reset(); return; }
+      scale = 1; tx = 0; ty = 0; apply();
+      zoomAt(clientX, clientY, 2.2);
+    };
     const open = (src, caption) => {
       img.src = src;
       img.alt = caption || '';
       if (cap) cap.textContent = caption || '';
+      pointers.clear();
+      gesture = null;
       reset();
       lb.classList.add('open');
       lb.setAttribute('aria-hidden', 'false');
@@ -81,6 +123,9 @@
     const close = () => {
       lb.classList.remove('open');
       lb.setAttribute('aria-hidden', 'true');
+      pointers.clear();
+      gesture = null;
+      img.classList.remove('dragging');
       img.src = '';
       document.body.style.overflow = '';
     };
@@ -96,34 +141,122 @@
       e.stopPropagation();
       const act = btn.dataset.lb;
       if (act === 'close') close();
-      else if (act === 'in') { scale = Math.min(5, scale * 1.25); apply(); }
-      else if (act === 'out') { scale = Math.max(1, scale / 1.25); if (scale === 1) { tx = 0; ty = 0; } apply(); }
+      else if (act === 'in') zoomCenter(1.25);
+      else if (act === 'out') zoomCenter(0.8);
       else if (act === 'reset') reset();
     }));
     lb.addEventListener('wheel', (e) => {
       if (!lb.classList.contains('open')) return;
       e.preventDefault();
-      scale = Math.min(5, Math.max(1, scale * (e.deltaY < 0 ? 1.12 : 0.89)));
-      if (scale === 1) { tx = 0; ty = 0; }
-      apply();
+      zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
     }, { passive: false });
-    img.addEventListener('pointerdown', (e) => {
-      dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
+    // iOS Safari 兜底：阻止双指缩放页面而不是缩放图片
+    lb.addEventListener('touchmove', (e) => {
+      if (lb.classList.contains('open')) e.preventDefault();
+    }, { passive: false });
+
+    const beginDrag = (x, y, moved = false) => {
+      gesture = { type: 'drag', startX: x, startY: y, tx0: tx, ty0: ty, moved };
       img.classList.add('dragging');
-      if (img.setPointerCapture) img.setPointerCapture(e.pointerId);
+    };
+    const beginPinch = () => {
+      const pts = [...pointers.values()];
+      gesture = {
+        type: 'pinch',
+        dist0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+        midX0: (pts[0].x + pts[1].x) / 2,
+        midY0: (pts[0].y + pts[1].y) / 2,
+        scale0: scale,
+        tx0: tx,
+        ty0: ty,
+      };
+      img.classList.remove('dragging');
+    };
+    img.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      if (e.pointerType === 'touch') lastTouchAt = Date.now();
+      if (img.setPointerCapture) { try { img.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) beginDrag(e.clientX, e.clientY);
+      else if (pointers.size === 2) beginPinch();
     });
     img.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      tx = e.clientX - sx; ty = e.clientY - sy; apply();
+      if (!pointers.has(e.pointerId)) return;
+      e.preventDefault();
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!gesture) return;
+      if (gesture.type === 'drag' && pointers.size === 1) {
+        const dx = e.clientX - gesture.startX;
+        const dy = e.clientY - gesture.startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) gesture.moved = true;
+        tx = gesture.tx0 + dx;
+        ty = gesture.ty0 + dy;
+        clampPan();
+        apply();
+      } else if (gesture.type === 'pinch' && pointers.size >= 2) {
+        const pts = [...pointers.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const next = clampScale(gesture.scale0 * (dist / gesture.dist0));
+        const vp = viewport();
+        const cx = vp.w / 2;
+        const cy = vp.h / 2;
+        const ax = gesture.midX0 - cx - gesture.tx0;
+        const ay = gesture.midY0 - cy - gesture.ty0;
+        const ratio = next / gesture.scale0;
+        // 锚点跟随双指中点：既缩放又平移
+        tx = (midX - cx) - ax * ratio;
+        ty = (midY - cy) - ay * ratio;
+        scale = next;
+        clampPan();
+        apply();
+      }
     });
-    const stop = () => { dragging = false; img.classList.remove('dragging'); };
-    img.addEventListener('pointerup', stop);
-    img.addEventListener('pointercancel', stop);
+    const endPointer = (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      const wasSingle = pointers.size === 1;
+      const g = gesture;
+      pointers.delete(e.pointerId);
+      if (wasSingle && e.pointerType === 'touch' && g?.type === 'drag' && !g.moved) {
+        // 手机双击（双触）缩放 / 还原
+        const now = Date.now();
+        if (now - lastTapAt < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 32) {
+          toggleZoomAt(e.clientX, e.clientY);
+          lastTapAt = 0;
+        } else {
+          lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+        }
+      }
+      if (pointers.size === 1) {
+        const [p] = [...pointers.values()];
+        beginDrag(p.x, p.y, true);
+      } else if (pointers.size >= 2) {
+        beginPinch();
+      } else {
+        gesture = null;
+        img.classList.remove('dragging');
+      }
+    };
+    img.addEventListener('pointerup', endPointer);
+    img.addEventListener('pointercancel', endPointer);
+    img.addEventListener('dragstart', (e) => e.preventDefault());
+    img.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      if (Date.now() - lastTouchAt < 700) return; // 触屏已由双触逻辑处理，避免重复切换
+      toggleZoomAt(e.clientX, e.clientY);
+    });
+    window.addEventListener('resize', () => {
+      if (!lb.classList.contains('open')) return;
+      clampPan();
+      apply();
+    });
     document.addEventListener('keydown', (e) => {
       if (!lb.classList.contains('open')) return;
       if (e.key === 'Escape') close();
-      else if (e.key === '+' || e.key === '=') { scale = Math.min(5, scale * 1.2); apply(); }
-      else if (e.key === '-') { scale = Math.max(1, scale / 1.2); if (scale === 1) { tx = 0; ty = 0; } apply(); }
+      else if (e.key === '+' || e.key === '=') zoomCenter(1.2);
+      else if (e.key === '-') zoomCenter(1 / 1.2);
       else if (e.key === '0') reset();
     });
   }

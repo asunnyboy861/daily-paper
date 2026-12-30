@@ -291,7 +291,7 @@ function renderPaper(e) {
   <a class="lightbox-link" href="${imgUrl}" data-full="${imgUrl}" data-caption="${esc(e.name)} ${esc(issue.date)} ${esc(pg.name)}">
     <img src="${imgUrl}" alt="${esc(e.name)} ${esc(issue.date)} ${esc(pg.name)} 版面图" width="${pg.imageWidth || 1400}" height="${pg.imageHeight || 2025}" loading="${pg.pageNo === issue.pages[0].pageNo ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${pg.pageNo === issue.pages[0].pageNo ? 'high' : 'auto'}">
   </a>
-  <figcaption>点击版面图可放大 · 支持滚轮缩放与拖动</figcaption>
+  <figcaption>点击版面图可放大 · 手机双指缩放/双击、电脑滚轮/双击 · 拖动平移</figcaption>
 </figure>`
       : `<div class="page-noimg">本版暂无版面图，请查看官方 PDF 原版。</div>`;
     return `<section class="page-section" id="page-${esc(pg.pageNo)}" aria-label="${esc(pg.name)}">
