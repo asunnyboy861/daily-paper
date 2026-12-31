@@ -45,6 +45,12 @@ const VERIFY_META = [
   VERIFY.google ? `<meta name="google-site-verification" content="${esc(VERIFY.google)}">` : '',
 ].filter(Boolean).join('\n');
 
+// 访问统计（百度统计）：papers.json 的 site.analytics.baidu 或仓库 Variables BAIDU_TONGJI_ID 填统计站点 ID；留空则完全不输出
+const BAIDU_TONGJI_ID = process.env.BAIDU_TONGJI_ID || site.analytics?.baidu || '';
+const ANALYTICS_HTML = BAIDU_TONGJI_ID
+  ? `<script>var _hmt=_hmt||[];!function(){var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?${esc(BAIDU_TONGJI_ID)}";var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);}();</script>`
+  : '';
+
 // 地区/主题聚合页：覆盖「河南报纸电子版」「全国性报纸电子版」等长尾搜索词
 const TOPICS = [
   {
@@ -231,6 +237,7 @@ ${extraMeta}
 <link rel="stylesheet" href="${url('assets/styles.css')}?v=${BUILD_ID}">
 ${ld}
 <script>window.__BUILD_ID__=${JSON.stringify(BUILD_ID)};window.__VERSION_URL__=${JSON.stringify(url('version.json'))};window.__SW_URL__=${JSON.stringify(url('sw.js'))};</script>
+${ANALYTICS_HTML}
 </head>
 <body class="${bodyClass}">
 ${header(active)}

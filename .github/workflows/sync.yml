@@ -111,6 +111,8 @@ jobs:
           SO360_VERIFY: ${{ vars.SO360_VERIFY }}
           BING_VERIFY: ${{ vars.BING_VERIFY }}
           GOOGLE_VERIFY: ${{ vars.GOOGLE_VERIFY }}
+          # 百度统计站点 ID（可选，留空则不加载统计脚本）
+          BAIDU_TONGJI_ID: ${{ vars.BAIDU_TONGJI_ID }}
         run: node scripts/build.js
 
       - name: Upload Pages artifact
