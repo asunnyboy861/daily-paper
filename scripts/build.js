@@ -89,6 +89,18 @@ for (const e of entries) {
   if (!e.issue) continue;
   try { issueById.set(e.id, JSON.parse(await fs.readFile(e.issue, 'utf8'))); } catch { /* ignore */ }
 }
+// 清理部分报纸标题里残留的 HTML 标签（如 <BR/>）与多余空白，避免页面/摘要出现源码标签
+const tidyText = (s) => String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+for (const iss of issueById.values()) {
+  for (const a of iss.articles || []) {
+    for (const k of ['title', 'subtitle', 'headline', 'summary']) {
+      if (a[k]) a[k] = tidyText(a[k]);
+    }
+  }
+  for (const pg of iss.pages || []) {
+    if (pg.name) pg.name = tidyText(pg.name);
+  }
+}
 const TOPIC_PAPERS = new Map(TOPICS.map((t) => [t.slug, entries.filter((e) => {
   const region = String(paperMeta.get(e.id)?.region || '');
   return region === t.region || region.startsWith(`${t.region}·`);
