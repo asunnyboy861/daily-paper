@@ -4,10 +4,14 @@
  *   - 页面导航（HTML）：网络优先，并附加唯一查询参数绕过 CDN 与浏览器 HTTP 缓存（GitHub Pages 固定 max-age=600）；
  *     成功时写入离线缓存，断网时回退缓存；只保留最近 30 个页面。
  *   - version.json：始终实时请求。
- *   - 其余静态资源（带 ?v=BUILD_ID 的 JS/CSS、图片）不拦截，交给浏览器缓存。
+ *   - 静态资源（带版本号 ?v= 的 CSS/JS/图片，以及 /assets/、/data/ 下的文件）：同一 URL 内容不变 → 缓存优先，
+ *     第二次访问/切换报纸时直接读本地缓存，明显加快国内访问；内容更新会换 URL（版面图版本号取该期抓取时间），不会读到旧图。
  */
 const HTML_CACHE = 'dp-html-v1';
+const ASSET_CACHE = 'dp-asset-v1';
 const MAX_HTML = 30;
+const MAX_ASSETS = 160;
+const BASE_PATH = new URL(self.registration.scope).pathname.replace(/\/+$/, '');
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -16,7 +20,7 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== HTML_CACHE).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== HTML_CACHE && k !== ASSET_CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -66,6 +70,27 @@ self.addEventListener('fetch', (event) => {
       } catch {
         return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
       }
+    })());
+    return;
+  }
+
+  // 静态资源（CSS/JS/字体/图片）：同版本 URL 内容不变 → 缓存优先，命中即秒开
+  const isAsset = (req.destination === 'style' || req.destination === 'script' || req.destination === 'image' || req.destination === 'font')
+    && (url.searchParams.has('v') || url.pathname.startsWith(`${BASE_PATH}/assets/`) || url.pathname.startsWith(`${BASE_PATH}/data/`));
+  if (isAsset) {
+    event.respondWith((async () => {
+      const c = await caches.open(ASSET_CACHE);
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.ok) {
+        try {
+          await c.put(req, res.clone());
+          const keys = await c.keys();
+          for (const k of keys.slice(0, Math.max(0, keys.length - MAX_ASSETS))) await c.delete(k);
+        } catch { /* 配额或隐私模式写入失败不影响返回 */ }
+      }
+      return res;
     })());
   }
 });

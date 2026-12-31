@@ -20,6 +20,9 @@ const BUILD_TIME = new Date();
 
 const url = (p = '') => `${BASE}/${String(p).replace(/^\/+/, '')}`;
 const abs = (p = '') => `${SITE_URL}/${String(p).replace(/^\/+/, '')}`;
+// 封面/版面图的版本号用「该期抓取时间」而非全局 BUILD_ID：同一期内容不变 → URL 不变 → 浏览器与 CDN 能命中缓存；
+// 只有该报真正重新抓取（内容更新）时才换 URL，避免每天多次构建把所有版面图都变成新地址重新回源（加载变慢的主因）
+const issueVer = (issue) => String(issue?.fetchedAt || issue?.date || BUILD_ID).replace(/[-:TZ.]/g, '').slice(0, 12);
 
 const index = JSON.parse(await fs.readFile('data/latest/index.json', 'utf8'));
 const paperMeta = new Map(registry.papers.map((p) => [p.id, p]));
@@ -183,18 +186,18 @@ function renderHome() {
     SITE_NAME, 'DailyPaper',
   ].join(',');
 
-  const cards = entries.map((e) => {
+  const cards = entries.map((e, idx) => {
     const p = paperMeta.get(e.id) || {};
     const issue = issueById.get(e.id) || null;
     const st = STATUS[e.status] || STATUS.pending;
     const paperUrl = url(`paper/${e.id}/`);
-    const cover = e.cover ? `${url(e.cover)}?v=${BUILD_ID}` : '';
+    const cover = e.cover ? `${url(e.cover)}?v=${issueVer(issue)}` : '';
     const headlines = (issue?.articles || []).slice(0, 5).map((a) => `<li><a href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}</a></li>`).join('');
     const msg = e.status === 'ok' ? '' : `<div class="card-msg ${st.cls}">${esc(e.message || st.label)}</div>`;
     const metaDate = issue ? `${cnDate(issue.date)} ${issue.weekday || ''}` : '暂无数据';
     return `<article class="card" style="--accent:${esc(p.accent || '#b3261e')}">
   <a class="card-cover" href="${paperUrl}" aria-label="阅读${esc(e.name)}本期">
-    ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue?.date || '')} ${esc(issue?.pages?.[0]?.name || '头版')} 版面封面" width="480" height="694" loading="lazy" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
+    ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue?.date || '')} ${esc(issue?.pages?.[0]?.name || '头版')} 版面封面" width="480" height="694" loading="${idx < 2 ? 'eager' : 'lazy'}" fetchpriority="${idx === 0 ? 'high' : 'auto'}" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
   </a>
   <div class="card-body">
     <div class="card-title-row">
@@ -303,7 +306,7 @@ function renderPaper(e) {
   ${sum ? `<p class="al-summary">${esc(sum)}</p>` : ''}
 </li>`;
     }).join('');
-    const imgUrl = pg.image ? `${url(`data/latest/${e.id}/${pg.image}`)}?v=${BUILD_ID}` : '';
+    const imgUrl = pg.image ? `${url(`data/latest/${e.id}/${pg.image}`)}?v=${issueVer(issue)}` : '';
     const fig = imgUrl
       ? `<figure class="page-figure">
   <a class="lightbox-link" href="${imgUrl}" data-full="${imgUrl}" data-caption="${esc(e.name)} ${esc(issue.date)} ${esc(pg.name)}">
