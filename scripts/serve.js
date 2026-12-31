@@ -1,11 +1,11 @@
-// 本地预览服务器：node scripts/serve.js → http://localhost:4173/daily-paper/
+// 本地预览服务器：node scripts/serve.js → http://localhost:4173/
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve('dist');
 const port = Number(process.env.PORT || 4173);
-const BASE = (process.env.BASE_PATH || '/daily-paper').replace(/\/+$/, '');
+const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.svg': 'image/svg+xml',
