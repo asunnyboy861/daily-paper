@@ -5,7 +5,14 @@
     "tagline": "每日数字报 · 与官方同步",
     "timezone": "Asia/Shanghai",
     "repo": "asunnyboy861/daily-paper",
-    "url": "https://news.zzoutuo.com/"
+    "url": "https://news.zzoutuo.com/",
+    "verify": {
+      "baidu": "",
+      "sogou": "",
+      "so360": "",
+      "bing": "",
+      "google": ""
+    }
   },
   "papers": [
     {

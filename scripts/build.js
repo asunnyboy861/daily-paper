@@ -24,6 +24,63 @@ const abs = (p = '') => `${SITE_URL}/${String(p).replace(/^\/+/, '')}`;
 // 只有该报真正重新抓取（内容更新）时才换 URL，避免每天多次构建把所有版面图都变成新地址重新回源（加载变慢的主因）
 const issueVer = (issue) => String(issue?.fetchedAt || issue?.date || BUILD_ID).replace(/[-:TZ.]/g, '').slice(0, 12);
 
+// SEO：今日日期文案（用于标题/关键词的时效词，如「12月31日」）
+const TODAY = todayCST();
+const mdLabelOf = (date) => `${Number(String(date).slice(5, 7))}月${Number(String(date).slice(8, 10))}日`;
+const MD_LABEL = mdLabelOf(TODAY);
+
+// 站长平台站点验证 meta：可在 papers.json 的 site.verify 填，或在仓库 Variables 配 BAIDU_VERIFY 等
+const VERIFY = {
+  baidu: process.env.BAIDU_VERIFY || site.verify?.baidu || '',
+  sogou: process.env.SOGOU_VERIFY || site.verify?.sogou || '',
+  so360: process.env.SO360_VERIFY || site.verify?.so360 || '',
+  bing: process.env.BING_VERIFY || site.verify?.bing || '',
+  google: process.env.GOOGLE_VERIFY || site.verify?.google || '',
+};
+const VERIFY_META = [
+  VERIFY.baidu ? `<meta name="baidu-site-verification" content="${esc(VERIFY.baidu)}">` : '',
+  VERIFY.sogou ? `<meta name="sogou_site_verification" content="${esc(VERIFY.sogou)}">` : '',
+  VERIFY.so360 ? `<meta name="360-site-verification" content="${esc(VERIFY.so360)}">` : '',
+  VERIFY.bing ? `<meta name="msvalidate.01" content="${esc(VERIFY.bing)}">` : '',
+  VERIFY.google ? `<meta name="google-site-verification" content="${esc(VERIFY.google)}">` : '',
+].filter(Boolean).join('\n');
+
+// 地区/主题聚合页：覆盖「河南报纸电子版」「全国性报纸电子版」等长尾搜索词
+const TOPICS = [
+  {
+    slug: 'national',
+    name: '全国性报纸',
+    region: '全国',
+    title: '全国性报纸电子版大全_人民日报、光明日报、经济日报等中央报纸在线看｜今报',
+    keywords: ['全国报纸电子版', '中央报纸电子版', '国家级报纸电子版', '全国电子报', '中央数字报', '人民日报电子版', '光明日报电子版', '经济日报电子版', '科技日报电子版', '人民日报海外版', '文摘报电子版'],
+    intro: '汇集人民日报、人民日报海外版、光明日报、经济日报、科技日报、国际商报、上海证券报、中国医药报、文摘报、消费日报等全国性报纸的今日电子版与数字报，每日自动同步官方内容，支持高清版面图与文章在线阅读。',
+  },
+  {
+    slug: 'henan',
+    name: '河南报纸',
+    region: '河南',
+    title: '河南报纸电子版大全_大河报、河南商报、郑州日报、南阳日报在线看｜今报',
+    keywords: ['河南报纸电子版', '郑州报纸电子版', '南阳报纸电子版', '河南电子报', '郑州数字报', '大河报电子版', '河南商报电子版', '郑州日报电子版', '南阳日报电子版', '河南报纸在线阅读'],
+    intro: '汇总河南本地主要报纸：大河报、河南商报、郑州日报、南阳日报的今日电子版，每日自动同步官方数字报，提供当日高清版面图、全部文章在线读与官方 PDF 直达。',
+  },
+  {
+    slug: 'guangdong',
+    name: '广东报纸',
+    region: '广东',
+    title: '广东报纸电子版_广州日报、深圳商报今日数字报在线看｜今报',
+    keywords: ['广东报纸电子版', '广州报纸电子版', '深圳报纸电子版', '广州日报电子版', '深圳商报电子版', '广州日报数字报', '深圳商报数字报', '广东电子报', '广州在线阅读报纸'],
+    intro: '汇总广东地区报纸：广州日报、深圳商报的今日电子版，每日同步官方数字报，提供当日高清版面图与全部文章在线阅读。',
+  },
+  {
+    slug: 'beijing',
+    name: '北京报纸',
+    region: '北京',
+    title: '北京报纸电子版_新京报电子版今日数字报在线看｜今报',
+    keywords: ['北京报纸电子版', '新京报电子版', '新京报数字报', '新京报今日电子版', '北京电子报', '北京报纸在线阅读'],
+    intro: '汇总北京地区报纸：新京报的今日电子版，每日同步官方数字报，提供当日全部版面与文章在线阅读。',
+  },
+];
+
 const index = JSON.parse(await fs.readFile('data/latest/index.json', 'utf8'));
 const paperMeta = new Map(registry.papers.map((p) => [p.id, p]));
 const entries = (index.papers || []).filter((e) => paperMeta.has(e.id));
@@ -32,6 +89,10 @@ for (const e of entries) {
   if (!e.issue) continue;
   try { issueById.set(e.id, JSON.parse(await fs.readFile(e.issue, 'utf8'))); } catch { /* ignore */ }
 }
+const TOPIC_PAPERS = new Map(TOPICS.map((t) => [t.slug, entries.filter((e) => {
+  const region = String(paperMeta.get(e.id)?.region || '');
+  return region === t.region || region.startsWith(`${t.region}·`);
+})]));
 
 const STATUS = {
   ok: { cls: 'ok', label: '今日已同步' },
@@ -138,6 +199,7 @@ function layout({ title, description, keywords, canonical, ogImage = '', ogType 
 <meta name="robots" content="${esc(robots)}">
 <meta name="author" content="${esc(SITE_NAME)}">
 <meta name="theme-color" content="#b3261e">
+${VERIFY_META}
 <link rel="canonical" href="${esc(canonical)}">
 <link rel="alternate" hreflang="zh-CN" href="${esc(canonical)}">
 <link rel="icon" href="${url('assets/icon.svg')}" type="image/svg+xml">
@@ -174,16 +236,20 @@ ${lightbox()}
 
 // ============ 首页 ============
 function renderHome() {
-  const today = todayCST();
+  const today = TODAY;
   const names = entries.map((e) => e.name);
   const topNames = names.slice(0, 3).join('、');
-  const title = `今日报纸电子版在线看_${topNames}等${names.length}份报纸数字报｜${SITE_NAME}`;
-  const description = `${SITE_NAME}DailyPaper每日自动同步${topNames}等${names.length}份报纸电子版：今日数字报高清版面图、全部文章在线阅读、官方PDF直达，手机电脑均可看，仅保留最新一期。`;
+  const titleNames = `${names[0] || ''}、${names[2] || names[1] || ''}`;
+  const title = `今日报纸电子版在线看_${MD_LABEL}${titleNames}等${names.length}份报纸数字报｜${SITE_NAME}`;
+  const description = `${SITE_NAME}每日自动同步${topNames}等${names.length}份报纸${MD_LABEL}电子版：今日数字报高清版面图、全部文章在线阅读、官方PDF直达，手机电脑均可看，仅保留最新一期。`;
   const keywords = [
     '今日报纸电子版', '在线看报纸', '报纸电子版在线看', '今日数字报', '数字报', '电子报', '电子报大全', '在线读报',
-    '国家报纸电子版', '地方报纸电子版', '河南报纸电子版', '郑州报纸电子版',
-    ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`),
-    SITE_NAME, 'DailyPaper',
+    '电子版报纸', '报纸在线阅读', '手机看报纸', '免费看报纸', '今日报纸', '今天报纸电子版',
+    `${MD_LABEL}报纸`, `${MD_LABEL}报纸电子版`, `${MD_LABEL}今日报纸`,
+    '国家报纸电子版', '全国性报纸电子版', '中央报纸电子版', '地方报纸电子版',
+    '河南报纸电子版', '郑州报纸电子版', '广东报纸电子版', '北京报纸电子版',
+    ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`), ...names.map((n) => `${n}${MD_LABEL}`),
+    SITE_NAME, '今报电子版', 'DailyPaper',
   ].join(',');
 
   const cards = entries.map((e, idx) => {
@@ -245,6 +311,18 @@ function renderHome() {
   ];
 
   const seoLinks = entries.map((e) => `<a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a>`).join('');
+  const topicLinks = TOPICS.map((t) => `<a href="${url(`topic/${t.slug}/`)}">${esc(t.name)}电子版</a>`).join('');
+  const latest = entries.map((e) => {
+    const issue = issueById.get(e.id);
+    const a = issue?.articles?.[0];
+    return a ? { e, a } : null;
+  }).filter(Boolean).slice(0, 12);
+  const latestHtml = latest.length
+    ? `<section class="seo-block latest-articles" aria-label="今日报纸要闻推荐">
+    <h2>${esc(MD_LABEL)}报纸要闻推荐</h2>
+    <ul class="article-list">${latest.map(({ e, a }) => `<li><a class="al-title" href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}<span class="al-meta">${esc(e.name)}</span></a></li>`).join('')}</ul>
+  </section>`
+    : '';
   const body = `<div class="wrap">
   <section class="hero">
     <span class="hero-date">${esc(cnDate(today))} ${esc(new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' }).format(BUILD_TIME))}</span>
@@ -259,8 +337,10 @@ ${cards}
     <h2>今日报纸电子版大全（${entries.length}份，每日更新）</h2>
     <p>${esc(SITE_NAME)}DailyPaper 是一个每日自动更新的在线看报纸网站，同步 ${esc(names.join('、'))} 等 ${entries.length} 份报纸的官方电子版/数字报，提供今日高清版面图、全部文章文字阅读、原版 PDF 直达链接，支持手机与电脑访问。</p>
     <div class="seo-links">${seoLinks}</div>
-    <p class="seo-tip">常用搜索：今日报纸电子版、在线看报纸、${esc(names.map((n) => `${n}电子版`).join('、'))}。</p>
+    <div class="seo-links seo-topics">${topicLinks}</div>
+    <p class="seo-tip">常用搜索：今日报纸电子版、在线看报纸、${esc(MD_LABEL)}报纸电子版、${esc(names.map((n) => `${n}电子版`).join('、'))}。</p>
   </section>
+  ${latestHtml}
 </div>`;
 
   return layout({
@@ -290,8 +370,9 @@ function renderPaper(e) {
   const description = truncate(`${e.name}${cnDate(issue.date)}（${issue.weekday}）电子版/数字报，共${issue.pageCount}版：${pageNames.slice(0, 6).join('、')}。在线阅读今日全部${issue.articleCount}篇文章、高清版面图与官方PDF。`, 118);
   const keywords = [
     `${e.name}电子版`, `${e.name}数字报`, `${e.name}电子报`, `${e.name}今日版面`, `${e.name}在线阅读`, `${e.name}PDF`,
-    `${e.name}${cnDate(issue.date)}`, `${p.shortName || ''}电子版`, p.publisher || '',
-    '今日报纸', '在线看报纸', '电子报', '数字报', `${p.region || ''}报纸`, ...pageNames,
+    `${e.name}电子版今日`, `${e.name}数字报在线看`, `${e.name}${cnDate(issue.date)}`, `${MD_LABEL}${e.name}`,
+    `${p.shortName || ''}电子版`, p.publisher || '',
+    '今日报纸', '在线看报纸', '电子报', '数字报', `${p.region || ''}报纸`, `${p.region || ''}报纸电子版`, ...pageNames,
   ].filter(Boolean).join(',');
   const ogImage = e.cover ? abs(e.cover) : '';
 
@@ -340,6 +421,8 @@ function renderPaper(e) {
       url: paperUrl,
       description,
       inLanguage: 'zh-CN',
+      datePublished: issue.date,
+      dateModified: issue.fetchedAt || issue.date,
       isPartOf: { '@type': 'WebSite', name: `${SITE_NAME} DailyPaper`, url: abs('') },
       mainEntity: {
         '@type': 'ItemList',
@@ -362,6 +445,20 @@ function renderPaper(e) {
     },
   ];
 
+  const region = String(p.region || '');
+  const topic = TOPICS.find((t) => region === t.region || region.startsWith(`${t.region}·`)) || null;
+  const sameRegion = entries.filter((x) => {
+    if (x.id === e.id) return false;
+    const r = String(paperMeta.get(x.id)?.region || '');
+    return topic && (r === topic.region || r.startsWith(`${topic.region}·`));
+  });
+  const morePapers = [...sameRegion, ...entries.filter((x) => x.id !== e.id && !sameRegion.includes(x))].slice(0, 7);
+  const moreHtml = `<section class="seo-block more-papers" aria-label="更多报纸电子版">
+    <h2>更多报纸电子版（${esc(MD_LABEL)}）</h2>
+    <div class="seo-links">${morePapers.map((x) => `<a href="${url(`paper/${x.id}/`)}">${esc(x.name)}电子版</a>`).join('')}${topic ? `<a href="${url(`topic/${topic.slug}/`)}">更多${esc(topic.name)}电子版</a>` : ''}<a href="${url('')}">全部${entries.length}份报纸电子版</a></div>
+    <p class="seo-tip">${esc(e.name)}电子版每日自动同步官方数字报，在线阅读${esc(MD_LABEL)}高清版面图、全部文章，并可直达官方 PDF 原版。</p>
+  </section>`;
+
   const body = `<div class="wrap" style="--accent:${esc(accent)}">
   <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
   <header class="paper-masthead">
@@ -382,6 +479,7 @@ function renderPaper(e) {
   </header>
   <nav class="page-tabs" aria-label="版面导航">${tabs}</nav>
   ${sections}
+  ${moreHtml}
 </div>`;
 
   return layout({
@@ -416,8 +514,8 @@ function renderArticle(e, issue, a, prev, next) {
   const title = `${a.title}_${e.name}电子版｜${SITE_NAME}`;
   const description = truncate(a.summary || a.headline || a.contentText || `${e.name}${cnDate(issue.date)}${a.pageName}文章`, 110);
   const keywords = [
-    a.title, e.name, `${e.name}电子版`, `${e.name}数字报`, `${e.name}${cnDate(issue.date)}`,
-    a.pageName, p.region || '', p.publisher || '', '今日报纸', '在线阅读', '电子报',
+    a.title, e.name, `${e.name}电子版`, `${e.name}数字报`, `${e.name}电子版今日`, `${e.name}${cnDate(issue.date)}`, `${MD_LABEL}${e.name}`,
+    a.pageName, `${e.name}${a.pageName}`, p.region || '', p.publisher || '', '今日报纸', '在线阅读', '电子报',
   ].filter(Boolean).join(',');
   const ogImage = a.images?.[0] || pageImageAbs || (e.cover ? abs(e.cover) : '');
 
@@ -454,6 +552,7 @@ function renderArticle(e, issue, a, prev, next) {
 
   const extraMeta = [
     `<meta property="article:published_time" content="${esc(a.publishedAt || issue.date)}">`,
+    `<meta property="article:modified_time" content="${esc(issue.fetchedAt || issue.date)}">`,
     `<meta property="article:section" content="${esc(a.pageName)}">`,
     p.publisher ? `<meta property="article:author" content="${esc(p.publisher)}">` : '',
     `<meta name="publishdate" content="${esc(a.publishedAt || issue.date)}">`,
@@ -468,6 +567,8 @@ function renderArticle(e, issue, a, prev, next) {
     dateModified: issue.fetchedAt,
     inLanguage: 'zh-CN',
     articleSection: a.pageName,
+    isAccessibleForFree: true,
+    ...(a.wordCount ? { wordCount: a.wordCount } : {}),
     url: articleUrl,
     mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
     isBasedOn: a.url,
@@ -648,7 +749,7 @@ function renderAbout() {
   const title = `关于${SITE_NAME}｜今日报纸电子版在线看·数据来源与版权声明`;
   const description = `${SITE_NAME}DailyPaper：每日自动同步${entries.slice(0, 3).map((e) => e.name).join('、')}等${entries.length}份报纸电子版/数字报，仅保留最新一期、不存储PDF，提供高清版面图、文章在线阅读与官方原文链接。`;
   const keywords = [
-    SITE_NAME, 'DailyPaper', '关于今报', '今日报纸电子版', '在线看报纸', '电子报', '数字报', '报纸电子版',
+    SITE_NAME, 'DailyPaper', '关于今报', '今报官网', '今报网址', 'news.zzoutuo.com', '今日报纸电子版', '在线看报纸', '电子报', '数字报', '报纸电子版',
     ...entries.map((e) => `${e.name}电子版`), '版权声明', '数据来源',
   ].join(',');
   const faqs = [
@@ -659,6 +760,7 @@ function renderAbout() {
     ['网站存储 PDF 吗？会不会占空间？', '不存储。本站只保存最新一期的文章正文数据与转码后的版面图，PDF 仅保留官方直链；每次同步整体替换，不累积历史。'],
     ['版面图为什么和官方略有差异？', '郑州日报版面图由官方 PDF 渲染转码为 WebP，河南商报使用官方大图转码为 WebP，便于移动端快速加载；如需原版请点击“官方 PDF”。'],
     ['如何添加更多报纸？', '本站采用“注册表 + 适配器”结构：方正电子报系报纸只需在 papers.json 增加一段配置；其他系统只需新增一个适配器文件，详见仓库 README 与操作指南。'],
+    ['今报的网址是什么？', '今报（DailyPaper）的正式网址是 https://news.zzoutuo.com/ ，原 https://asunnyboy861.github.io/daily-paper/ 会自动跳转到新域名；建议收藏新网址，每天北京时间 06:00 后即可查看当日最新报纸电子版。'],
   ];
   const faqHtml = faqs.map(([q, a]) => `<div class="qa"><strong>${esc(q)}</strong><span>${esc(a)}</span></div>`).join('');
   const paperLinks = entries.map((e) => {
@@ -705,6 +807,75 @@ function renderAbout() {
 </div></div>`;
 
   return layout({ title, description, keywords, canonical: abs('about/'), active: 'about', body, jsonLd });
+}
+
+// ============ 地区/主题聚合页（长尾关键词落地页） ============
+function renderTopic(t) {
+  const list = TOPIC_PAPERS.get(t.slug) || [];
+  const topicUrl = abs(`topic/${t.slug}/`);
+  const title = t.title;
+  const description = truncate(`${t.intro}${MD_LABEL}已同步${list.length}份报纸电子版。`, 118);
+  const keywords = [...t.keywords, '今日报纸电子版', '在线看报纸', SITE_NAME, 'DailyPaper'].join(',');
+  const items = list.map((e) => {
+    const issue = issueById.get(e.id);
+    const cover = e.cover ? `${url(e.cover)}?v=${issueVer(issue)}` : '';
+    const headlines = (issue?.articles || []).slice(0, 3).map((a) => `<li><a href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}</a></li>`).join('');
+    return `<article class="pick-card" style="--accent:${esc(paperMeta.get(e.id)?.accent || '#b3261e')}">
+  <a class="pick-cover" href="${url(`paper/${e.id}/`)}" aria-label="${esc(e.name)}电子版">
+    ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue?.date || '')} 电子版封面" width="120" height="174" loading="lazy" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
+  </a>
+  <div class="pick-body">
+    <h2 class="pick-title"><a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a></h2>
+    <p class="pick-meta">${esc(issue ? `${cnDate(issue.date)} · 共${issue.pageCount}版 · ${issue.articleCount}篇文章` : '每日自动同步')}</p>
+    ${headlines ? `<ul class="pick-headlines">${headlines}</ul>` : ''}
+  </div>
+</article>`;
+  }).join('');
+  const otherTopics = TOPICS.filter((x) => x.slug !== t.slug).map((x) => `<a href="${url(`topic/${x.slug}/`)}">${esc(x.name)}电子版</a>`).join('');
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: `${t.name}电子版`,
+      url: topicUrl,
+      description,
+      inLanguage: 'zh-CN',
+      isPartOf: { '@type': 'WebSite', name: `${SITE_NAME} DailyPaper`, url: abs('') },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: list.length,
+        itemListElement: list.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: `${e.name}电子版`, url: abs(`paper/${e.id}/`) })),
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: abs('') },
+        { '@type': 'ListItem', position: 2, name: `${t.name}电子版`, item: topicUrl },
+      ],
+    },
+  ];
+  const body = `<div class="wrap">
+  <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(t.name)}电子版</span></nav>
+  <header class="paper-masthead">
+    <h1>${esc(t.name)}电子版在线看</h1>
+    <div class="paper-sub"><span>${esc(MD_LABEL)}</span><span class="dot"></span><span>共 ${list.length} 份报纸</span><span class="dot"></span><span>每日自动同步官方电子版</span></div>
+  </header>
+  <section class="seo-block" aria-label="${esc(t.name)}电子版介绍">
+    <p>${esc(t.intro)}</p>
+    <div class="seo-links">${list.map((e) => `<a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a>`).join('')}</div>
+  </section>
+  <section class="pick-list" aria-label="${esc(t.name)}列表">${items}</section>
+  <section class="seo-block" aria-label="更多报纸电子版">
+    <h2>更多报纸电子版</h2>
+    <div class="seo-links">${otherTopics}<a href="${url('')}">全部 ${entries.length} 份报纸电子版</a></div>
+    <p class="seo-tip">常用搜索：${esc(t.keywords.slice(0, 8).join('、'))}。</p>
+  </section>
+</div>`;
+  return layout({
+    title, description, keywords, canonical: topicUrl, ogImage: entries[0]?.cover ? abs(entries[0].cover) : '', active: '', body, jsonLd,
+  });
 }
 
 // ============ 404 ============
@@ -766,6 +937,12 @@ for (const e of entries) {
 }
 
 await writeFile('about/index.html', renderAbout());
+
+// 地区/主题聚合页（河南报纸电子版、全国性报纸电子版等长尾词落地页）
+for (const t of TOPICS) {
+  await writeFile(`topic/${t.slug}/index.html`, renderTopic(t));
+  sitemapUrls.push({ loc: abs(`topic/${t.slug}/`), lastmod: TODAY, priority: '0.8', changefreq: 'daily' });
+}
 await writeFile('404.html', render404());
 
 // robots.txt：显式欢迎国内主流搜索引擎（百度/搜狗/360/神马/头条/必应/谷歌）

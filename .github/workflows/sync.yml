@@ -104,6 +104,13 @@ jobs:
           git checkout FETCH_HEAD -- data
 
       - name: Build site
+        env:
+          # 站长平台验证码（在仓库 Settings → Secrets and variables → Actions → Variables 配置，留空则输出空）
+          BAIDU_VERIFY: ${{ vars.BAIDU_VERIFY }}
+          SOGOU_VERIFY: ${{ vars.SOGOU_VERIFY }}
+          SO360_VERIFY: ${{ vars.SO360_VERIFY }}
+          BING_VERIFY: ${{ vars.BING_VERIFY }}
+          GOOGLE_VERIFY: ${{ vars.GOOGLE_VERIFY }}
         run: node scripts/build.js
 
       - name: Upload Pages artifact
@@ -115,6 +122,21 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Push index pages to Baidu (optional)
+        if: vars.BAIDU_PUSH_TOKEN != ''
+        continue-on-error: true
+        env:
+          BAIDU_PUSH_TOKEN: ${{ vars.BAIDU_PUSH_TOKEN }}
+        run: |
+          # 百度搜索资源平台「普通收录」API：每日推送首页 + 各报 + 地区聚合页（约 22 条），失败不影响部署
+          {
+            echo "https://news.zzoutuo.com/"
+            for f in dist/paper/*/index.html dist/topic/*/index.html; do
+              [ -f "$f" ] && echo "https://news.zzoutuo.com/${f#dist/}" | sed 's#index.html$##'
+            done
+          } | head -40 | curl -sS --max-time 30 -H 'Content-Type: text/plain' --data-binary @- \
+            "http://data.zz.baidu.com/urls?site=https://news.zzoutuo.com&token=${BAIDU_PUSH_TOKEN}" || true
 
       - name: Cleanup old artifacts (keep latest only)
         if: always()
