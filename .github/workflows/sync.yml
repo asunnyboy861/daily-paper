@@ -129,13 +129,21 @@ jobs:
         env:
           BAIDU_PUSH_TOKEN: ${{ vars.BAIDU_PUSH_TOKEN }}
         run: |
-          # 百度搜索资源平台「普通收录」API：每日推送首页 + 各报 + 地区聚合页（约 22 条），失败不影响部署
+          # 百度搜索资源平台「普通收录」API：新站每日配额有限（通常 10 条），推送 首页 + 4 个地区聚合页 + 按日期轮换的 5 份报纸，失败不影响部署
+          PAPERS=( $(ls -d dist/paper/*/ | sort) )
+          N=${#PAPERS[@]}
+          DOY=$(TZ=Asia/Shanghai date +%j)
+          START=$(( (10#$DOY * 5) % N ))
           {
             echo "https://news.zzoutuo.com/"
-            for f in dist/paper/*/index.html dist/topic/*/index.html; do
+            for f in dist/topic/*/index.html; do
               [ -f "$f" ] && echo "https://news.zzoutuo.com/${f#dist/}" | sed 's#index.html$##'
             done
-          } | head -40 | curl -sS --max-time 30 -H 'Content-Type: text/plain' --data-binary @- \
+            for i in 0 1 2 3 4; do
+              d=${PAPERS[$(( (START + i) % N ))]}
+              echo "https://news.zzoutuo.com/${d#dist/}"
+            done
+          } | head -10 | curl -sS --max-time 30 -H 'Content-Type: text/plain' --data-binary @- \
             "http://data.zz.baidu.com/urls?site=https://news.zzoutuo.com&token=${BAIDU_PUSH_TOKEN}" || true
 
       - name: Cleanup old artifacts (keep latest only)
