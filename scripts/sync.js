@@ -15,6 +15,7 @@ import {
 } from './lib/store.js';
 import { validateIssue } from './validate.js';
 import { sha256, canonicalJSON } from './lib/text.js';
+import { loadHolidays } from './lib/holidays.js';
 
 function parseArgs(argv) {
   const out = { dryRun: false, force: false };
@@ -44,6 +45,9 @@ registerResolveIp(Object.fromEntries(
 ));
 const prevIndex = (await readIndex()) || { schemaVersion: 1, papers: [] };
 const prevById = new Map((prevIndex.papers || []).map((p) => [p.id, p]));
+// 中国法定节假日表：优先联网读取 holiday-cn（按年自动更新），失败回退固定公历节假日；仅用于「无当日刊」时标注今日休刊
+const holidayInfo = await loadHolidays(date).catch(() => ({ map: {}, source: 'error', remote: false }));
+console.log(`[holidays] ${date} ${holidayInfo.map[date] ? `法定节假日：${holidayInfo.map[date]}` : '非节假日'}（来源：${holidayInfo.source}，全年 ${Object.keys(holidayInfo.map).length} 天）`);
 
 async function hasCover(paperId) {
   return exists(path.join(LATEST, paperId, 'cover.webp'));
@@ -80,15 +84,20 @@ function placeholderEntry(paper) {
 }
 
 // 官网无当日刊（404 / 重定向旧期 / 日期标记不符 / 空壳页）时的统一处理：
-// 法定节假日休刊、临时休刊、延迟出刊都归为 pending（不触发失败告警）；
+// 法定节假日休刊、临时休刊、延迟出刊都归为 pending/holiday（不触发失败告警）；
 // 仅当已有内容过期超过 14 天（或从未成功过）仍无新刊时才升级 error，避免官网改版/适配器失效被长期静默
 function missingIssueState(paper, existing, date) {
   const late = nowHM() >= '12:00';
   const tolerate = paper.config?.tolerateMissing === true;
+  const holidayName = holidayInfo.map[date] || '';
   const ageDays = existing?.date
     ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${existing.date}T00:00:00Z`)) / 86400000)
     : 999;
   const stale = ageDays > 14;
+  // 国家法定节假日且官网无当日刊：直接标注「今日休刊（节日名）」，不再显示待发布提示
+  if (holidayName && !stale) {
+    return { st: 'holiday', msg: `今日${holidayName}休刊 · 为您展示最新一期 ${existing?.date || '—'}` };
+  }
   const st = (late && !tolerate && stale) ? 'error' : 'pending';
   const msg = st === 'error'
     ? '同步失败，展示上一期；我们正在重试'
