@@ -79,6 +79,28 @@ function placeholderEntry(paper) {
   };
 }
 
+// 官网无当日刊（404 / 重定向旧期 / 日期标记不符 / 空壳页）时的统一处理：
+// 法定节假日休刊、临时休刊、延迟出刊都归为 pending（不触发失败告警）；
+// 仅当已有内容过期超过 14 天（或从未成功过）仍无新刊时才升级 error，避免官网改版/适配器失效被长期静默
+function missingIssueState(paper, existing, date) {
+  const late = nowHM() >= '12:00';
+  const tolerate = paper.config?.tolerateMissing === true;
+  const ageDays = existing?.date
+    ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${existing.date}T00:00:00Z`)) / 86400000)
+    : 999;
+  const stale = ageDays > 14;
+  const st = (late && !tolerate && stale) ? 'error' : 'pending';
+  const msg = st === 'error'
+    ? '同步失败，展示上一期；我们正在重试'
+    : (late
+      ? `官网今日暂未出刊（可能节假日休刊），先看最新一期 ${existing?.date || '—'}`
+      : `今日尚未发布，先看上一期 ${existing?.date || '—'}`);
+  return { st, msg };
+}
+
+// 适配器在「版面页可达但无任何版面/文章」（节假日官网空壳页或尚未发布当日版）时抛出的错，按未出刊处理
+const NO_ISSUE_RE = /未发现任何版面|版面或文章为空|index 页缺少 node_ 链接/;
+
 function finalize(issue) {
   const final = { schemaVersion: 1, ...issue, status: 'ok', fetchedAt: new Date().toISOString() };
   final.pageCount = final.pages.length;
@@ -177,21 +199,7 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
     }
 
     if (!issue) {
-      const late = nowHM() >= '12:00';
-      // 部分报纸（如中国医药报）在年末/临时休刊时不会出当日刊，可配置 tolerateMissing 避免误报失败
-      const tolerate = paper.config?.tolerateMissing === true;
-      // 官网当日无刊（404 / 重定向旧期 / 日期标记不符）多为法定节假日休刊或延迟出刊，不应按「同步失败」告警；
-      // 仅当已有数据距今超过 14 天仍拿不到新刊（或从未成功过）时才升级为 error，避免官网改版被长期静默
-      const ageDays = existing?.date
-        ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${existing.date}T00:00:00Z`)) / 86400000)
-        : 999;
-      const stale = ageDays > 14;
-      const st = (late && !tolerate && stale) ? 'error' : 'pending';
-      const msg = st === 'error'
-        ? '同步失败，展示上一期；我们正在重试'
-        : (late
-          ? `官网今日暂未出刊（可能节假日休刊），先看最新一期 ${existing?.date || '—'}`
-          : `今日尚未发布，先看上一期 ${existing?.date || '—'}`);
+      const { st, msg } = missingIssueState(paper, existing, date);
       if (st === 'error') hadError = true;
       log(`${st}：${msg}`);
       indexPapers.push(await indexEntry(paper, existing, st, msg));
@@ -236,6 +244,16 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
       throw e;
     }
   } catch (e) {
+    const errMsg = String(e?.message || '');
+    if (NO_ISSUE_RE.test(errMsg)) {
+      // 官网页面可达但无任何版面/文章：与「官网未出刊」同一处理，节假日空壳页不触发告警
+      const { st, msg } = missingIssueState(paper, existing, date);
+      if (st === 'error') hadError = true;
+      log(`${st}：${msg}（${errMsg}）`);
+      indexPapers.push(await indexEntry(paper, existing, st, msg));
+      report.push({ id: paper.id, status: st });
+      continue;
+    }
     console.error(`[${paper.id}] 同步失败: ${e.message}`);
     // 12:00 前视为暂时性异常（源站尚未发布/网络抖动），标记 pending 由后续定时任务重试，不阻断整次部署与告警
     const late = nowHM() >= '12:00';
