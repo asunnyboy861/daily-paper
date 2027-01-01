@@ -264,10 +264,11 @@ function renderHome() {
   const keywords = [
     '今日报纸电子版', '在线看报纸', '报纸电子版在线看', '今日数字报', '数字报', '电子报', '电子报大全', '在线读报',
     '电子版报纸', '报纸在线阅读', '手机看报纸', '免费看报纸', '今日报纸', '今天报纸电子版',
-    `${MD_LABEL}报纸`, `${MD_LABEL}报纸电子版`, `${MD_LABEL}今日报纸`,
+    '今日报纸头版', '今日头版头条', '今天报纸头条', '今日要闻', '今日新闻头条', '每日读报', '新闻早报', '报纸头版',
+    `${MD_LABEL}报纸`, `${MD_LABEL}报纸电子版`, `${MD_LABEL}今日报纸`, `${MD_LABEL}头版头条`,
     '国家报纸电子版', '全国性报纸电子版', '中央报纸电子版', '地方报纸电子版',
     '河南报纸电子版', '郑州报纸电子版', '广东报纸电子版', '北京报纸电子版',
-    ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`), ...names.map((n) => `${n}${MD_LABEL}`),
+    ...names.map((n) => `${n}电子版`), ...names.map((n) => `${n}数字报`), ...names.map((n) => `${n}${MD_LABEL}`), ...names.map((n) => `${n}头版`),
     SITE_NAME, '今报电子版', 'DailyPaper',
   ].join(',');
 
@@ -330,16 +331,17 @@ function renderHome() {
   ];
 
   const seoLinks = entries.map((e) => `<a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a>`).join('');
-  const topicLinks = TOPICS.map((t) => `<a href="${url(`topic/${t.slug}/`)}">${esc(t.name)}电子版</a>`).join('');
+  const topicLinks = `<a href="${url('headlines/')}">今日头版头条</a>${TOPICS.map((t) => `<a href="${url(`topic/${t.slug}/`)}">${esc(t.name)}电子版</a>`).join('')}`;
   const latest = entries.map((e) => {
     const issue = issueById.get(e.id);
     const a = issue?.articles?.[0];
     return a ? { e, a } : null;
   }).filter(Boolean).slice(0, 12);
   const latestHtml = latest.length
-    ? `<section class="seo-block latest-articles" aria-label="今日报纸要闻推荐">
-    <h2>${esc(MD_LABEL)}报纸要闻推荐</h2>
+    ? `<section class="seo-block latest-articles" aria-label="今日报纸头版头条与要闻">
+    <h2>${esc(MD_LABEL)}报纸头版头条与要闻</h2>
     <ul class="article-list">${latest.map(({ e, a }) => `<li><a class="al-title" href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}<span class="al-meta">${esc(e.name)}</span></a></li>`).join('')}</ul>
+    <p class="seo-more"><a href="${url('headlines/')}">查看全部 ${entries.length} 份报纸今日头版头条 →</a></p>
   </section>`
     : '';
   const body = `<div class="wrap">
@@ -347,23 +349,120 @@ function renderHome() {
     <span class="hero-date">${esc(cnDate(today))} ${esc(new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' }).format(BUILD_TIME))}</span>
     <h1>今日报纸电子版，在线看</h1>
     <p>每日自动同步 ${names.map((n) => `<strong>${esc(n)}</strong>`).join('、')} 官方电子版：高清版面、全部文章、官方 PDF 直达。</p>
-    <p class="hero-note">每天北京时间 06:00–12:00 多次同步 · 仅保留最新一期 · 不存储 PDF · 与官方内容一致</p>
+    <p class="hero-note">每天北京时间 06:00–12:00 多次同步 · 仅保留最新一期 · 不存储 PDF · 与官方内容一致 · <a class="hero-link" href="${url('headlines/')}">今日各报头版头条速览 →</a></p>
   </section>
   <section class="cards" aria-label="今日报纸电子版列表">
 ${cards}
   </section>
   <section class="seo-block" aria-label="今日报纸电子版大全">
     <h2>今日报纸电子版大全（${entries.length}份，每日更新）</h2>
-    <p>${esc(SITE_NAME)}DailyPaper 是一个每日自动更新的在线看报纸网站，同步 ${esc(names.join('、'))} 等 ${entries.length} 份报纸的官方电子版/数字报，提供今日高清版面图、全部文章文字阅读、原版 PDF 直达链接，支持手机与电脑访问。</p>
+    <p>${esc(SITE_NAME)}DailyPaper 是一个每日自动更新的在线看报纸网站，同步 ${esc(names.join('、'))} 等 ${entries.length} 份报纸的官方电子版/数字报，提供今日高清版面图、全部文章文字阅读、今日头版头条速览与原版 PDF 直达链接，支持手机与电脑访问。</p>
     <div class="seo-links">${seoLinks}</div>
     <div class="seo-links seo-topics">${topicLinks}</div>
-    <p class="seo-tip">常用搜索：今日报纸电子版、在线看报纸、${esc(MD_LABEL)}报纸电子版、${esc(names.map((n) => `${n}电子版`).join('、'))}。</p>
+    <p class="seo-tip">常用搜索：今日报纸电子版、在线看报纸、今日头版头条、${esc(MD_LABEL)}报纸电子版、${esc(names.map((n) => `${n}电子版`).join('、'))}。</p>
   </section>
   ${latestHtml}
 </div>`;
 
   return layout({
     title, description, keywords, canonical: abs(''), ogImage: entries[0]?.cover ? abs(entries[0].cover) : '', active: 'home', body, jsonLd,
+  });
+}
+
+// ============ 今日报纸头版头条聚合页（长尾词 / 时效内容入口） ============
+function renderHeadlines() {
+  const pageUrl = abs('headlines/');
+  const names = entries.map((e) => e.name);
+  const title = `今日报纸头版头条_今日要闻速览_${entries.length}份报纸头版在线阅读｜${SITE_NAME}`;
+  const description = truncate(`${MD_LABEL}今日报纸头版头条速览：${names.slice(0, 3).join('、')}等${entries.length}份报纸的头版头条、今日要闻与高清版面图，每日自动同步官方电子版，手机电脑免费在线阅读。`, 118);
+  const keywords = [
+    '今日报纸头版', '今日头版头条', '今天报纸头条', '今日要闻', '今日新闻头条', '今日头条新闻', '报纸头版',
+    '每日读报', '新闻早报', '今日报纸', '今日报纸电子版', '在线看报纸', '报纸电子版', MD_LABEL,
+    `${MD_LABEL}头版头条`, `${MD_LABEL}今日要闻`,
+    ...names.map((n) => `${n}头版`), ...names.map((n) => `${n}头版头条`),
+    SITE_NAME, 'DailyPaper',
+  ].join(',');
+  const groups = entries.map((e) => {
+    const issue = issueById.get(e.id);
+    if (!issue) return '';
+    const paperUrl = url(`paper/${e.id}/`);
+    const cover = e.cover ? `${url(e.cover)}?v=${issueVer(issue)}` : '';
+    const byId = new Map(issue.articles.map((a) => [a.id, a]));
+    const firstPage = issue.pages[0];
+    const front = (firstPage?.articleIds || []).map((id) => byId.get(id)).filter(Boolean);
+    const list = (front.length ? front : issue.articles).slice(0, 3);
+    if (!list.length) return '';
+    const lead = list[0];
+    const leadSum = lead.summary || lead.headline || truncate(lead.contentText, 80);
+    const rest = list.slice(1).map((a) => `<li><a href="${url(`paper/${e.id}/a/${a.id}.html`)}">${esc(a.title)}</a></li>`).join('');
+    return `<article class="headline-item" style="--accent:${esc(paperMeta.get(e.id)?.accent || '#b3261e')}">
+  <a class="headline-cover" href="${paperUrl}" aria-label="${esc(e.name)}电子版">
+    ${cover ? `<img src="${cover}" alt="${esc(e.name)} ${esc(issue.date)} ${esc(firstPage?.name || '头版')} 封面" width="120" height="174" loading="lazy" decoding="async">` : `<span class="noimg">${esc(e.name)}</span>`}
+  </a>
+  <div class="headline-body">
+    <div class="headline-head">
+      <h2 class="headline-paper"><a href="${paperUrl}">${esc(e.name)}头版头条</a></h2>
+      <span class="headline-meta">${esc(cnDate(issue.date))} · 第${esc(firstPage?.pageNo || '01')}版 · 共${issue.pageCount}版</span>
+    </div>
+    <p class="headline-lead"><a href="${url(`paper/${e.id}/a/${lead.id}.html`)}">${esc(lead.title)}</a></p>
+    ${leadSum ? `<p class="headline-sum">${esc(leadSum)}</p>` : ''}
+    ${rest ? `<ul class="headline-rest">${rest}</ul>` : ''}
+    <p class="headline-more"><a href="${paperUrl}">查看${esc(e.name)}电子版全部版面 →</a></p>
+  </div>
+</article>`;
+  }).filter(Boolean).join('\n');
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: `${MD_LABEL}今日报纸头版头条`,
+      url: pageUrl,
+      description,
+      inLanguage: 'zh-CN',
+      datePublished: TODAY,
+      dateModified: BUILD_TIME.toISOString(),
+      isPartOf: { '@type': 'WebSite', name: `${SITE_NAME} DailyPaper`, url: abs('') },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: entries.length,
+        itemListElement: entries.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: `${e.name}头版头条`, url: abs(`paper/${e.id}/`) })),
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: abs('') },
+        { '@type': 'ListItem', position: 2, name: '今日报纸头版头条', item: pageUrl },
+      ],
+    },
+  ];
+
+  const body = `<div class="wrap">
+  <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>今日头版头条</span></nav>
+  <header class="paper-masthead">
+    <h1>今日报纸头版头条</h1>
+    <div class="paper-sub">
+      <span>${esc(cnDate(TODAY))}</span><span class="dot"></span>
+      <span>${entries.length} 份报纸</span><span class="dot"></span>
+      <span>每日自动同步官方电子版</span>
+    </div>
+  </header>
+  <section class="seo-block" aria-label="今日头版头条说明">
+    <p>${esc(MD_LABEL)}今日报纸头版头条速览：汇总 ${esc(names.join('、'))} 等 ${entries.length} 份报纸的今日头版要闻与重点文章，点开即可阅读全文或查看当日高清版面图。</p>
+    <div class="seo-links">${entries.map((e) => `<a href="${url(`paper/${e.id}/`)}">${esc(e.name)}电子版</a>`).join('')}</div>
+  </section>
+  <section class="headline-list" aria-label="今日各报头版头条">${groups || '<p class="notice">今日头版头条尚在同步中，请稍后刷新。</p>'}</section>
+  <section class="seo-block" aria-label="更多入口">
+    <h2>更多报纸电子版入口</h2>
+    <div class="seo-links">${TOPICS.map((t) => `<a href="${url(`topic/${t.slug}/`)}">${esc(t.name)}电子版</a>`).join('')}<a href="${url('')}">全部${entries.length}份报纸电子版</a></div>
+    <p class="seo-tip">常用搜索：今日头版头条、今日报纸头版、今天报纸头条、今日要闻、${esc(names.slice(0, 4).map((n) => `${n}头版`).join('、'))}。</p>
+  </section>
+</div>`;
+
+  return layout({
+    title, description, keywords, canonical: pageUrl, ogImage: entries[0]?.cover ? abs(entries[0].cover) : '', active: '', body, jsonLd,
   });
 }
 
@@ -389,9 +488,10 @@ function renderPaper(e) {
   const description = truncate(`${e.name}${cnDate(issue.date)}（${issue.weekday}）电子版/数字报，共${issue.pageCount}版：${pageNames.slice(0, 6).join('、')}。在线阅读今日全部${issue.articleCount}篇文章、高清版面图与官方PDF。`, 118);
   const keywords = [
     `${e.name}电子版`, `${e.name}数字报`, `${e.name}电子报`, `${e.name}今日版面`, `${e.name}在线阅读`, `${e.name}PDF`,
-    `${e.name}电子版今日`, `${e.name}数字报在线看`, `${e.name}${cnDate(issue.date)}`, `${MD_LABEL}${e.name}`,
+    `${e.name}电子版今日`, `${e.name}数字报在线看`, `${e.name}头版`, `${e.name}头版头条`, `${e.name}今日头条`,
+    `${e.name}${cnDate(issue.date)}`, `${MD_LABEL}${e.name}`,
     `${p.shortName || ''}电子版`, p.publisher || '',
-    '今日报纸', '在线看报纸', '电子报', '数字报', `${p.region || ''}报纸`, `${p.region || ''}报纸电子版`, ...pageNames,
+    '今日报纸', '今日报纸头版', '在线看报纸', '电子报', '数字报', `${p.region || ''}报纸`, `${p.region || ''}报纸电子版`, ...pageNames,
   ].filter(Boolean).join(',');
   const ogImage = e.cover ? abs(e.cover) : '';
 
@@ -474,9 +574,17 @@ function renderPaper(e) {
   const morePapers = [...sameRegion, ...entries.filter((x) => x.id !== e.id && !sameRegion.includes(x))].slice(0, 7);
   const moreHtml = `<section class="seo-block more-papers" aria-label="更多报纸电子版">
     <h2>更多报纸电子版（${esc(MD_LABEL)}）</h2>
-    <div class="seo-links">${morePapers.map((x) => `<a href="${url(`paper/${x.id}/`)}">${esc(x.name)}电子版</a>`).join('')}${topic ? `<a href="${url(`topic/${topic.slug}/`)}">更多${esc(topic.name)}电子版</a>` : ''}<a href="${url('')}">全部${entries.length}份报纸电子版</a></div>
-    <p class="seo-tip">${esc(e.name)}电子版每日自动同步官方数字报，在线阅读${esc(MD_LABEL)}高清版面图、全部文章，并可直达官方 PDF 原版。</p>
+    <div class="seo-links">${morePapers.map((x) => `<a href="${url(`paper/${x.id}/`)}">${esc(x.name)}电子版</a>`).join('')}${topic ? `<a href="${url(`topic/${topic.slug}/`)}">更多${esc(topic.name)}电子版</a>` : ''}<a href="${url('headlines/')}">今日头版头条</a><a href="${url('')}">全部${entries.length}份报纸电子版</a></div>
+    <p class="seo-tip">${esc(e.name)}电子版每日自动同步官方数字报，在线阅读${esc(MD_LABEL)}高清版面图、全部文章与头版头条，并可直达官方 PDF 原版。</p>
   </section>`;
+
+  const firstPage = issue.pages[0];
+  const frontArts = (firstPage?.articleIds || []).map((id) => issue.articles.find((a) => a.id === id)).filter(Boolean);
+  const leadArt = frontArts[0] || issue.articles[0];
+  const paperIntro = `<div class="paper-intro">
+    <p>${esc(e.name)}电子版（${esc(cnDate(issue.date))} ${esc(issue.weekday || '')}）今日共 ${issue.pageCount} 版、${issue.articleCount} 篇文章${leadArt ? `，头版头条为《${esc(leadArt.title)}》` : ''}。本页提供${esc(e.name)}今日全部版面高清图与文章在线阅读，并附官方原版与 PDF 直达链接。</p>
+    <p class="paper-intro-more">${leadArt ? `<a href="${url(`paper/${e.id}/a/${leadArt.id}.html`)}">阅读${esc(e.name)}头版头条 →</a>` : ''}<a href="${url('headlines/')}">今日各报头版头条 →</a></p>
+  </div>`;
 
   const body = `<div class="wrap" style="--accent:${esc(accent)}">
   <nav class="crumbs" aria-label="面包屑"><a href="${url('')}">首页</a><span class="sep">›</span><span>${esc(e.name)}</span></nav>
@@ -496,6 +604,7 @@ function renderPaper(e) {
     </div>
     ${notice}
   </header>
+  ${paperIntro}
   <nav class="page-tabs" aria-label="版面导航">${tabs}</nav>
   ${sections}
   ${moreHtml}
@@ -769,17 +878,21 @@ function renderAbout() {
   const description = `${SITE_NAME}DailyPaper：每日自动同步${entries.slice(0, 3).map((e) => e.name).join('、')}等${entries.length}份报纸电子版/数字报，仅保留最新一期、不存储PDF，提供高清版面图、文章在线阅读与官方原文链接。`;
   const keywords = [
     SITE_NAME, 'DailyPaper', '关于今报', '今报官网', '今报网址', 'news.zzoutuo.com', '今日报纸电子版', '在线看报纸', '电子报', '数字报', '报纸电子版',
+    '今日头版头条', '报纸电子版怎么看', '手机看报纸', '免费电子报', '免费看报纸',
     ...entries.map((e) => `${e.name}电子版`), '版权声明', '数据来源',
   ].join(',');
   const faqs = [
     ['今报的数据从哪里来？', `所有版面与文章均在每次同步时实时抓取自各报官方电子版（${entries.map((e) => e.name).join('、')}），并校验官方页面日期标记；内容版权归原报社所有，本站不做二次创作。`],
     ['今报可以看哪些报纸的电子版？', `目前支持${entries.map((e) => `${e.name}电子版`).join('、')}，共${entries.length}份报纸的今日数字报在线阅读与高清版面图。`],
     ['多久更新一次？', '每天北京时间 06:07、07:07、08:07、09:07、10:07、12:07 自动同步；当日已同步成功则跳过。官方出刊后最迟在下一个同步窗口内可见。'],
-    ['为什么有时显示的是上一期？', '官方尚未出刊、休刊（如部分报纸周末休刊）或抓取失败时，本站会保留最新一期并明确标注状态，不会用旧内容冒充新刊。'],
+    ['为什么有时显示的是上一期？', '官方尚未出刊、休刊（如部分报纸周末或法定节假日休刊）或抓取失败时，本站会保留最新一期并明确标注状态，不会用旧内容冒充新刊。'],
     ['网站存储 PDF 吗？会不会占空间？', '不存储。本站只保存最新一期的文章正文数据与转码后的版面图，PDF 仅保留官方直链；每次同步整体替换，不累积历史。'],
     ['版面图为什么和官方略有差异？', '郑州日报版面图由官方 PDF 渲染转码为 WebP，河南商报使用官方大图转码为 WebP，便于移动端快速加载；如需原版请点击“官方 PDF”。'],
     ['如何添加更多报纸？', '本站采用“注册表 + 适配器”结构：方正电子报系报纸只需在 papers.json 增加一段配置；其他系统只需新增一个适配器文件，详见仓库 README 与操作指南。'],
     ['今报的网址是什么？', '今报（DailyPaper）的正式网址是 https://news.zzoutuo.com/ ，原 https://asunnyboy861.github.io/daily-paper/ 会自动跳转到新域名；建议收藏新网址，每天北京时间 06:00 后即可查看当日最新报纸电子版。'],
+    ['手机上怎么看今日报纸电子版？', '用手机浏览器直接打开 https://news.zzoutuo.com/ ，选择要看的报纸即可：版面图支持双指缩放、双击放大与拖动，文章页可调节字号，不需要下载任何 App。'],
+    ['在本站看报纸电子版收费吗？', '免费，也不需要登录。本站只做各报官方电子版的整理与索引，所有文章与版面均保留官方原文与官方 PDF 直链，版权归原报社所有。'],
+    ['怎么快速找到今日报纸头版头条？', `打开首页的「今日报纸头版头条与要闻」，或直接访问 ${abs('headlines/')} ，可一次看完 ${entries.length} 份报纸的今日头版要闻与重点文章。`],
   ];
   const faqHtml = faqs.map(([q, a]) => `<div class="qa"><strong>${esc(q)}</strong><span>${esc(a)}</span></div>`).join('');
   const paperLinks = entries.map((e) => {
@@ -888,7 +1001,7 @@ function renderTopic(t) {
   <section class="pick-list" aria-label="${esc(t.name)}列表">${items}</section>
   <section class="seo-block" aria-label="更多报纸电子版">
     <h2>更多报纸电子版</h2>
-    <div class="seo-links">${otherTopics}<a href="${url('')}">全部 ${entries.length} 份报纸电子版</a></div>
+    <div class="seo-links"><a href="${url('headlines/')}">今日头版头条</a>${otherTopics}<a href="${url('')}">全部 ${entries.length} 份报纸电子版</a></div>
     <p class="seo-tip">常用搜索：${esc(t.keywords.slice(0, 8).join('、'))}。</p>
   </section>
 </div>`;
@@ -921,12 +1034,14 @@ await fs.mkdir(OUT, { recursive: true });
 await fs.cp('site', OUT, { recursive: true });
 await fs.cp('data/latest', path.join(OUT, 'data/latest'), { recursive: true });
 
-// 首页
+// 首页 + 今日头版头条聚合页
 await writeFile('index.html', renderHome());
+await writeFile('headlines/index.html', renderHeadlines());
 
 // 每报 + 每篇文章
 const sitemapUrls = [
   { loc: abs(''), lastmod: entries[0]?.date || todayCST(), priority: '1.0', changefreq: 'daily' },
+  { loc: abs('headlines/'), lastmod: entries[0]?.date || todayCST(), priority: '0.9', changefreq: 'daily' },
   { loc: abs('about/'), lastmod: todayCST(), priority: '0.5', changefreq: 'monthly' },
 ];
 const feedItems = [];
