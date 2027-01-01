@@ -1,8 +1,8 @@
 // 每日同步主流程：
 //   node scripts/sync.js [--paper zzrb] [--date 2026-12-28] [--force] [--dry-run]
 // 环境变量：FORCE=true（仅字符串 'true' 为真）、ONLY_PAPER=<id>；CLI 参数优先
-// 规则：仅保留最新一期；当日已 ok 则跳过；非出版日 → holiday；入口无刊 → pending（≥12:00 升级 error）；
-//       失败保留 lastGood；图片与 issue.json 先写临时目录，校验通过后原子替换
+// 规则：仅保留最新一期；当日已 ok 则跳过；非出版日 → holiday；入口无刊 → pending（≥12:00 仅在数据过期 >14 天时升级 error，节假日休刊不告警）；
+//       抓取/校验异常 ≥12:00 → error；失败保留 lastGood；图片与 issue.json 先写临时目录，校验通过后原子替换
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -180,9 +180,19 @@ for (const paper of registry.papers.filter((p) => p.enabled)) {
       const late = nowHM() >= '12:00';
       // 部分报纸（如中国医药报）在年末/临时休刊时不会出当日刊，可配置 tolerateMissing 避免误报失败
       const tolerate = paper.config?.tolerateMissing === true;
-      const st = (late && !tolerate) ? 'error' : 'pending';
-      const msg = (late && !tolerate) ? '同步失败，展示上一期；我们正在重试' : `今日尚未发布，先看上一期 ${existing?.date || '—'}`;
-      if (late && !tolerate) hadError = true;
+      // 官网当日无刊（404 / 重定向旧期 / 日期标记不符）多为法定节假日休刊或延迟出刊，不应按「同步失败」告警；
+      // 仅当已有数据距今超过 14 天仍拿不到新刊（或从未成功过）时才升级为 error，避免官网改版被长期静默
+      const ageDays = existing?.date
+        ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${existing.date}T00:00:00Z`)) / 86400000)
+        : 999;
+      const stale = ageDays > 14;
+      const st = (late && !tolerate && stale) ? 'error' : 'pending';
+      const msg = st === 'error'
+        ? '同步失败，展示上一期；我们正在重试'
+        : (late
+          ? `官网今日暂未出刊（可能节假日休刊），先看最新一期 ${existing?.date || '—'}`
+          : `今日尚未发布，先看上一期 ${existing?.date || '—'}`);
+      if (st === 'error') hadError = true;
       log(`${st}：${msg}`);
       indexPapers.push(await indexEntry(paper, existing, st, msg));
       report.push({ id: paper.id, status: st });
