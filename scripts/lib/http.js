@@ -11,7 +11,7 @@ import { invokeScf } from './tencent.js';
 
 // 国内云函数代理：海外 Runner 无法直连的源站（WAF 按 IP 拦截），在 CN_PROXY=true 时经腾讯云 SCF 国内出口抓取
 const CN_PROXY_HOSTS = new Set(
-  (process.env.CN_PROXY_HOSTS || 'newpaper.dahe.cn,epa.comnews.cn,epaper.01ny.cn,www.dahe.cn,szsb.sznews.com,paper.cnstock.com,oss.cnstock.com,epaper.bjnews.com.cn,epfile.bjnews.com.cn')
+  (process.env.CN_PROXY_HOSTS || 'newpaper.dahe.cn,epa.comnews.cn,epaper.01ny.cn,www.dahe.cn,szsb.sznews.com,paper.cnstock.com,oss.cnstock.com,epaper.bjnews.com.cn,epfile.bjnews.com.cn,gzdaily.dayoo.com')
     .split(',').map((s) => s.trim()).filter(Boolean),
 );
 const cnProxyEnabled = () => process.env.CN_PROXY === 'true';
